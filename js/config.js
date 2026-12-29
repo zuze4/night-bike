@@ -12,8 +12,9 @@ export const GOAL_Z = -ROUTE_LEN;         // where the bicycle starts to brake; 
 export const GATE_Z = -36;                // the mountain gate, seen from where the ride begins
 export const SHRINE_Z = -600;             // the shrine, up the steps on the right
 export const VIEW_DOTS = 960 * 540;        // the picture's largest size (body in index.html); anything larger is drawn with no more dots than this, and stretched
-export const view = { wide: 1, high: 1, top: 0 }; // the picture in screen dots; its largest size is set on body in index.html
-const measure = () => { const b = document.body.getBoundingClientRect(); view.wide = Math.max(1, Math.round(b.width)); view.high = Math.max(1, Math.round(b.height)); view.top = b.top; };
+export const FULL_DOTS = 1280 * 720;      // the same when it fills the whole screen; a slow computer gets fewer (keepPace() in js/core.js)
+export const view = { wide: 1, high: 1, top: 0, dots: VIEW_DOTS }; // the picture in screen dots; its largest size is set on body in index.html
+const measure = () => { const b = document.body.getBoundingClientRect(); view.wide = Math.max(1, Math.round(b.width)); view.high = Math.max(1, Math.round(b.height)); view.top = b.top; view.dots = document.documentElement.classList.contains('full') ? FULL_DOTS : VIEW_DOTS; };
 measure(); addEventListener('resize', measure);
 export const PARAMS = new URLSearchParams(location.search);
 export const EASY = PARAMS.has('steady');  // ?steady: never falls, never tires and follows the road by itself, for trying things out

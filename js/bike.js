@@ -175,7 +175,7 @@ const STAGGER = { roll: 0.27, bar: 0.42, push: 2.3, dip: 0.13, slow: 0.5, beat: 
 const CAUGHT = { force: 0.55, keep: 0.65, beat: 1.05, fade: 1.2 }; // after a catch the bicycle still swings a little before it runs straight: how much at least, share of the swing that is left, swings a second, how fast they die away
 // Getting tired. bike.tired goes from 0 (fresh) to 1 (worn out). last: seconds of riding flat out on the level until worn out; easy: metres a second that can be kept up for ever; from: how tired the legs are when they begin to slow down;
 // slow: the top speed when worn out; rest, stand: seconds to recover while rolling and while standing still; climb: how much more a slope costs; roll: how much a slope brakes or carries a bicycle that rolls
-const LEGS = { last: 80, easy: 7, from: 0.74, slow: 6.9, rest: 22, stand: 10, climb: 4, roll: 5 };
+const LEGS = { last: 64, easy: 7, from: 0.7, slow: 6.9, rest: 34, stand: 24, climb: 4, roll: 5 };
 const tumble = { t: 99, soft: false, side: 1, force: 0, now: 0, rest: 0 }; // rest: what was left of the last one when the next began
 export function stagger(side, how = 1) { tumble.rest = tumble.now; tumble.t = 0; tumble.soft = false; tumble.side = side; tumble.force = how * Math.min(1, bike.speed / 6); } // the rider wrenches the bar towards this side first (-1 left, 1 right); steering still works all the while
 
@@ -207,7 +207,7 @@ export function ride(dt, steer, go = null, slope = 0) { // slope: metres up for 
   if (up && bike.speed <= top) bike.speed = Math.min(top, bike.speed + PEDAL_ACCEL * (1.15 - bike.speed / top) * dt); // harder to gain the last few km/h
   else bike.speed -= (go === false ? BRAKE * 0.6 : THREE.MathUtils.clamp(COAST_DRAG + LEGS.roll * slope, 0.2, 1.7)) * dt;
   if (!EASY) {
-    const hard = (Math.max(bike.speed, up ? 3 : 0) / MAX_SPEED) ** 3, easy = (LEGS.easy / MAX_SPEED) ** 3;
+    const hard = (Math.max(bike.speed, up ? 3 : 0) / MAX_SPEED) ** 2, easy = (LEGS.easy / MAX_SPEED) ** 2;
     bike.tired += up ? (hard - easy) / (1 - easy) / LEGS.last * (hard > easy ? THREE.MathUtils.clamp(1 + LEGS.climb * slope, 0.35, 1.6) : 1) * dt : -dt / (bike.speed < 0.5 ? LEGS.stand : LEGS.rest);
     bike.tired = THREE.MathUtils.clamp(bike.tired, 0, 1);
   }

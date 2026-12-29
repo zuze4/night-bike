@@ -113,6 +113,19 @@
   @media (min-aspect-ratio:1/1) and (min-height:521px),(min-width:600px) and (min-height:521px){#title{padding-top:14px;gap:10px}#title h1{font-size:88px}#title.reading h1{font-size:66px}#paper{width:min(560px,88vw);padding:22px 40px}#title #paper p{font-size:17px;line-height:1.75}#paper h2{font-size:22px}#title{padding-bottom:38px}}
   @media (max-height:520px){#credit{text-align:right;right:calc(16px + env(safe-area-inset-right))}#paper{width:min(680px,88vw);padding:16px 34px}#title #paper p{font-size:15px;line-height:1.7}#paper h2{font-size:19px}#title{padding-top:8px;gap:6px}#title h1{font-size:52px}#act{height:48px;margin:0}#title #start{padding:9px 30px}}
   .round{position:fixed;border:0;border-radius:50%;background:rgba(20,28,36,.62);color:#fff;cursor:pointer;padding:0;touch-action:none}
+  #full{top:196px;left:14px;width:44px;height:44px;z-index:3;display:flex;align-items:center;justify-content:center}
+  #full[hidden]{display:none}
+  #full svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  #full .less,.full #full .more{display:none}
+  .full #full .less{display:inline}
+  #full:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  #title:not(.gone) ~ #full{top:14px;left:66px}
+  @media (min-aspect-ratio:1/1),(min-width:600px){#title:not(.gone) ~ #full{top:66px;left:14px}}
+  body.end #full{top:140px}
+  /* the whole screen: the picture fills it, and on a large one the words and buttons grow with it */
+  html.full body{width:100%;height:100%}
+  html.full canvas,html.full #title::after{-webkit-mask:none;mask:none}
+  @media (min-width:1200px) and (min-height:640px){html.full :is(.hud,.round:not(.hud),.cover,#hint,#step,#steady){zoom:1.35}}
   .round:active{transform:scale(.92)}
   #sound{top:84px;left:14px;width:44px;height:44px;font-size:20px;z-index:3}
   #home{top:140px;left:14px;min-width:44px;height:44px;border-radius:22px;z-index:1;display:flex;align-items:center;justify-content:center;font:700 15px system-ui,sans-serif}
@@ -140,6 +153,7 @@
 <div id="goal" class="hud">จุดชมวิว กม.30 อีก <span id="rem" style="font-variant-numeric:tabular-nums">30000</span> ม.</div>
 <div id="tired" class="hud">ความเหนื่อย<i></i></div>
 <button id="home" class="round hud" aria-label="กลับหน้าแรก"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.6h4.6"/></svg><span>กลับหน้าแรก?</span></button>
+<button id="full" class="round" aria-label="เต็มจอ" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="more" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="less" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
 <div id="sub"></div>
 <div id="hint" role="status"></div>
 <button id="step"></button>
@@ -176,6 +190,17 @@ home.onclick = () => {
   home.classList.add('sure'); home.blur(); sureTimer = setTimeout(unsure, 3000);
 };
 try { if (sessionStorage.getItem('back')) { sessionStorage.removeItem('back'); title.classList.remove('reading'); } } catch { /* the paper has been read; not again */ }
+// the whole screen, by the button or the F key; an iPhone cannot do it, so there the button stays away
+{
+  const page = document.documentElement, b = $('full'), ask = page.requestFullscreen || page.webkitRequestFullscreen, isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const toggle = () => { const p = isFull() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : ask.call(page); p?.catch?.(() => {}); };
+  const changed = () => { page.classList.toggle('full', isFull()); b.setAttribute('aria-label', isFull() ? 'ออกจากเต็มจอ' : 'เต็มจอ'); dispatchEvent(new Event('resize')); };
+  if (ask && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled)) {
+    b.hidden = false; b.onclick = () => { b.blur(); toggle(); };
+    addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey) toggle(); });
+    for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, changed);
+  }
+}
 function drift() { // fog as a picture that repeats sideways
   const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), N = [];
   for (let i = 0; i < 4096; i++) N.push(Math.random());

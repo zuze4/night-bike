@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { BEND, BEND_GLSL, END_HEADING } from './route.js';
-import { QUALITY, PACE, BLOOM, EXPOSURE, SKY_KEYS, MOON, FIELD, FIELD_AHEAD, ROAD_HALF, GRASS_N, SEEN, DUST_N, GLSL, rand, smooth, view, VIEW_DOTS } from './config.js';
+import { QUALITY, PACE, BLOOM, EXPOSURE, SKY_KEYS, MOON, FIELD, FIELD_AHEAD, ROAD_HALF, GRASS_N, SEEN, DUST_N, GLSL, rand, smooth, view } from './config.js';
 
 // ---------- renderer / scene ----------
 export const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -289,7 +289,7 @@ export function updateSky(progress, heading) { // heading: which way the rider f
 export function resizeView() {
   camera.aspect = view.wide / view.high;
   camera.updateProjectionMatrix();
-  const ratio = quality.ratio = Math.min(devicePixelRatio * quality.pixels, quality.most) * quality.share * Math.min(1, Math.sqrt(VIEW_DOTS / (view.wide * view.high)));
+  const ratio = quality.ratio = Math.min(devicePixelRatio * quality.pixels, quality.most) * quality.share * Math.min(1, Math.sqrt(view.dots / (view.wide * view.high)));
   const look = renderer.domElement.style; look.width = view.wide + 'px'; look.height = view.high + 'px';
   renderer.setDrawingBufferSize(view.wide, view.high, ratio); composer._pixelRatio = ratio; composer.setSize(view.wide, view.high); // everything once: each change of size holds up a frame
   sharpen.uniforms.uDot.value.set(1 / (view.wide * ratio), 1 / (view.high * ratio));
