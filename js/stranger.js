@@ -7,7 +7,7 @@ import { scene } from './core.js';
 import { BEND, bent } from './route.js';
 import { street, addLamp } from './night.js';
 import { clearer, thin } from './dread.js';
-import { place, play, footfall, besideYou } from './sound.js';
+import { place, play, hardStep, besideYou } from './sound.js';
 
 // ---------- config ----------
 const LAMP = { x: 9.2, z: GOAL_Z - 13.2, high: 5.4, arm: 1.7, turn: 3.3, power: 620, reach: 60, color: new THREE.Color(0xffa850), bulb: new THREE.Color(9, 5.2, 2.1) }; // the pole in the car park, like the ones along the road; turn: where its arm points
@@ -68,7 +68,7 @@ export function walkAt(t, spot) { // t: seconds since the first step; spot: from
   bent(x, hill(x, z), z, feet); bent(hung.x, hung.y, hung.z, lamp);
   const dx = feet.x - lamp.x, dz = feet.z - lamp.z, l = Math.hypot(dx, dz), still = Math.max(0, t - LASTS), slow = 0.35 * Math.sin(still * 1.1) * smooth(0, 1, still) * 0.3;
   BEND.uMan.value.set(feet.x, feet.y, feet.z, smooth(0, 0.6, t)); BEND.uManWay.value.set(-dz / l, dx / l, still ? slow : (whole % 2 ? -1 : 1) * Math.sin(part * Math.PI), TILT.most * smooth(TILT.after, TILT.after + TILT.time, still));
-  if (whole > trod) { trod = whole; footfall(0.12 + 0.5 * k * k, 0.75 - 0.15 * k, trod === MAN.steps ? 0.7 : 0.82); }
+  if (whole > trod) { trod = whole; hardStep(0.12 + 0.5 * k * k, 0.75 - 0.15 * k, trod === MAN.steps ? 0.88 : 0.95); }
   if (t > LASTS - 0.8) place.held = true; // the rider holds their breath
   if (still > BREATHS.after + breaths * BREATHS.every && breaths < BREATHS.count) besideYou(breaths++ / BREATHS.count);
 }

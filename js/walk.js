@@ -4,7 +4,7 @@ import { hill, smooth } from './config.js';
 import { scene, camera, body } from './core.js';
 import { bent } from './route.js';
 import { bike, input, cockpit, steerWish, lookWish } from './bike.js';
-import { footfall } from './sound.js';
+import { hardStep } from './sound.js';
 import { spill } from './night.js';
 import { parked } from './friend.js';
 import { BLOCKS } from './viewpoint.js';
@@ -42,8 +42,8 @@ export function walk(dt) { // every frame, until the television takes over
   if (free) keepOut();
   const went = free ? Math.hypot(walker.x - x0, walker.z - z0) : 0; walker.gone += went; // against a wall there are no steps
   const beat = walker.gone / STEP.long, busy = Math.min(1, dt > 0 ? went / dt : 0);
-  if (Math.floor(beat) > trod) { trod = Math.floor(beat); foot = -foot; footfall(STEP.loud * (0.85 + 0.3 * Math.random()), foot * 0.16, 0.78 + 0.08 * Math.random()); }
-  if (free ? false : was < 0.6 && on >= 0.6) footfall(STEP.loud, -0.3, 0.7); // the foot comes down
+  if (Math.floor(beat) > trod) { trod = Math.floor(beat); foot = -foot; hardStep(STEP.loud * (0.85 + 0.3 * Math.random()), foot * 0.16, 0.94 + 0.1 * Math.random()); }
+  if (free ? false : was < 0.6 && on >= 0.6) hardStep(STEP.loud, -0.3, 0.92); // the foot comes down
   bent(walker.x, hill(walker.x, walker.z), walker.z, walker.pos);
   walker.pos.y += THREE.MathUtils.lerp(start.y, EYES, on) + busy * STEP.bob * -Math.cos(beat * Math.PI * 2) + 0.004 * Math.sin(walker.off * 9);
   const sway = busy * STEP.sway * Math.sin(beat * Math.PI); walker.pos.x += cos * sway; walker.pos.z += sin * sway;

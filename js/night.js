@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MOBILE, MAX_SPEED, ROAD_HALF, START_Z, GOAL_Z, GATE_Z, SEEN, GLSL, rand, hill, smooth, DAY } from './config.js';
+import { MOBILE, MAX_SPEED, ROAD_HALF, START_Z, GOAL_Z, GATE_Z, SEEN, GLSL, rand, hill, smooth, DAY, SLAB_AT } from './config.js';
 import { scene, camera, body, renderer, composer, quality, hemi, sun, U, dummy, strip, showNear } from './core.js';
 import { MIST, thin, halo, mood, updateDread, GAZE, gazeTree } from './dread.js';
 import { GAZES, FIGURES } from './story.js';
@@ -89,9 +89,10 @@ export function wetGround(s) {
       if (p.y < ${(GOAL_Z + 12).toFixed(1)}) { // flagstones on the terrace, gravel in the car park
         vec2 fp = (p + 0.35 * vec2(gnoise(p * 1.7), gnoise(p * 1.7 + 9.0))) * vec2(1.25, 1.05), fc = floor(fp); float f1 = 9.0, f2 = 9.0, id = 0.0;
         for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 g = fc + vec2(i, j), o = g + 0.15 + 0.7 * vec2(hash2(g), hash2(g + 7.7)) - fp; float q = length(o); if (q < f1) { f2 = f1; f1 = q; id = hash2(g + 3.1); } else if (q < f2) f2 = q; }
-        float pave = terrace(side, p.y) * (1.0 - smoothstep(rim(p.y) - 0.7, rim(p.y) - 0.1, d + 0.5 * n1)), slabs = pave * smoothstep(6.0, 6.5, d + 0.9 * n1), joint = smoothstep(0.02, 0.09, f2 - f1 + 0.05 * (n3 - 0.5));
+        float pave = terrace(side, p.y) * (1.0 - smoothstep(rim(p.y) - 2.3, rim(p.y) - 1.9, d + 0.7 * n1)), slabs = pave * smoothstep(6.0, 6.5, d + 0.9 * n1), joint = smoothstep(0.02, 0.09, f2 - f1 + 0.05 * (n3 - 0.5));
         vec3 cement = vec3(0.27, 0.255, 0.225) * (0.45 + 3.2 * stone) * (0.75 + 0.5 * n1), flag = mix(vec3(0.24, 0.215, 0.18), vec3(0.33, 0.29, 0.23), fract(id * 7.0)); flag = mix(flag, vec3(0.30, 0.17, 0.115), step(0.84, id)) * (0.3 + 3.6 * stone) * (0.7 + 0.6 * fract(id * 23.0));
         mud = mix(mud, mix(cement, mix(cement * 1.15, flag, joint), slabs), pave * 0.97) * (1.0 + 2.4 * uBulb.w * pave); // the lamp at the end lies low over the stones: they take more of it, so that a shadow shows
+        float lawn = step(side, 0.0) * valley(p.y) * smoothstep(rim(p.y) - 2.4, rim(p.y) - 1.9, d + 0.7 * n1); vec2 sl = p - vec2(${SLAB_AT.x.toFixed(2)}, ${SLAB_AT.z.toFixed(2)}); lawn = max(lawn, step(side, 0.0) * valley(p.y) * smoothstep(0.9, 1.3, -dot(sl, vec2(${Math.sin(SLAB_AT.turn).toFixed(4)}, ${Math.cos(SLAB_AT.turn).toFixed(4)})) + 0.5 * n1 - 0.2) * smoothstep(8.2, 9.0, d + 0.8 * n1)); mud = mix(mud, vec3(0.062, 0.088, 0.026) * (0.45 + 1.0 * n3) * (0.7 + 0.6 * n4) * (0.75 + 0.6 * n1), lawn * 0.94); // the grass that falls away behind the slab
         float lot = park(side, p.y) * (1.0 - 0.75 * smoothstep(0.58, 0.72, gnoise(p * 0.45 + 40.0))); mud = mix(mud, vec3(0.20, 0.195, 0.18) * (0.25 + 3.4 * stone) * (0.6 + 0.8 * n4), lot * 0.9);
       }
       line *= road;

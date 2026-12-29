@@ -62,7 +62,9 @@ export const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) /
 // The viewpoint at km 30: a paved terrace on the left with the valley behind it, a gravel car park on the right. The road itself runs on.
 const VALLEY = { edge: 17, deep: 34, over: 18, before: 4, after: 44, soft: 14 }; // metres from the road to the edge of the terrace, how far the ground falls and over what width, where the view opens and closes (from the goal), and how gradually
 export const PARK = { from: 6.2, to: 24, before: 8, after: 24 };
-export const rim = z => VALLEY.edge + 0.7 * Math.sin(z * 0.31) + 0.4 * Math.sin(z * 0.83);
+export const SLAB_AT = { x: -12.6, z: GOAL_Z - 22, turn: 0.78 }; // the carved slab: it faces the road, and whoever comes up it
+const BITE = { z: GOAL_Z - 29.5, wide: 6, deep: 3.4 }; // behind the slab the steep ground comes closer: where, over how many metres, how much
+export const rim = z => VALLEY.edge + 0.7 * Math.sin(z * 0.31) + 0.4 * Math.sin(z * 0.83) - BITE.deep * Math.exp(-(((z - BITE.z) / BITE.wide) ** 2));
 const valley = z => smooth(GOAL_Z - VALLEY.after - VALLEY.soft, GOAL_Z - VALLEY.after, z) * (1 - smooth(GOAL_Z + VALLEY.before, GOAL_Z + VALLEY.before + VALLEY.soft, z));
 // The mountain that stands behind the shrine and on both sides of it: metres high, and where it begins and ends across the road.
 const PEAK = { high: 34, from: 15, wide: 45 };
@@ -75,7 +77,7 @@ export const GLSL = `
   #define ROAD_HALF ${ROAD_HALF.toFixed(2)}
   float peak(vec2 p){ float d = p.y - (${SHRINE_Z.toFixed(1)}), a = ${PEAK.from.toFixed(1)} - 5.0 * max(smoothstep(14.0, 24.0, d), 1.0 - smoothstep(-32.0, -22.0, d));
     return ${PEAK.high.toFixed(1)} * smoothstep(a, a + ${PEAK.wide.toFixed(1)}, p.x) * smoothstep(-95.0, -40.0, d) * (1.0 - smoothstep(35.0, 80.0, d)); }
-  float rim(float z){ return ${VALLEY.edge.toFixed(1)} + 0.7 * sin(z * 0.31) + 0.4 * sin(z * 0.83); }
+  float rim(float z){ return ${VALLEY.edge.toFixed(1)} + 0.7 * sin(z * 0.31) + 0.4 * sin(z * 0.83) - ${BITE.deep.toFixed(2)} * exp(-(z - (${BITE.z.toFixed(1)})) * (z - (${BITE.z.toFixed(1)})) / ${(BITE.wide ** 2).toFixed(1)}); }
   float valley(float z){ return smoothstep(${(GOAL_Z - VALLEY.after - VALLEY.soft).toFixed(1)}, ${(GOAL_Z - VALLEY.after).toFixed(1)}, z) * (1.0 - smoothstep(${(GOAL_Z + VALLEY.before).toFixed(1)}, ${(GOAL_Z + VALLEY.before + VALLEY.soft).toFixed(1)}, z)); }
   float hill(vec2 p){ return peak(p) + smoothstep(8.0, 110.0, abs(p.x)) *
     (9.0 + 7.0 * sin(p.x * 0.021 + p.y * 0.013) + 5.0 * sin(p.y * 0.027 - p.x * 0.011 + 2.0)) * (p.x < 0.0 ? 1.0 - valley(p.y) : 1.0) - (p.x < 0.0 ? ${VALLEY.deep.toFixed(1)} * smoothstep(rim(p.y), rim(p.y) + ${VALLEY.over.toFixed(1)}, -p.x) * valley(p.y) : 0.0); }

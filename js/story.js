@@ -1,5 +1,5 @@
 // What happens on the ride, and where. Change this file (and the numbers in config.js) to make a new night.
-export const TITLE = { name: 'Day Bike', line: 'เช้าวันถัดมา คุณตื่นขึ้นที่จุดชมวิว กม.30', credit: 'by กรี สตูดิโอ\nday bike build 1.0', stamp: 'Demo' };
+export const TITLE = { name: 'Day Bike', line: 'เช้าวันถัดมา คุณตื่นขึ้นที่จุดชมวิว กม.30', credit: 'day bike (build version 1.0)\nby i - no money studio', stamp: 'Demo' };
 export const NIGHT_TITLE = { name: 'Night Bike', line: 'ป่ามืด หมอกหนา และบางอย่างที่มองคุณอยู่', credit: 'night bike (build version 1.3)\nby i - no money studio', stamp: 'Demo' }; // with ?night: part 1
 
 // The morning after, at the viewpoint (js/wake.js): [who speaks, the words, what happens meanwhile]. 'away': he looks away; 'bikes': both look to the bicycles.
@@ -90,7 +90,7 @@ export const FOREST = [
 ];
 
 // The same for the morning at the viewpoint.
-export const DAWN = { wind: 1, insects: 0.25, wood: 0.35, low: 0, behind: false, first: ['monkey', 'crow'], wild: { monkey: 2, crow: 1 }, every: [9, 17] };
+export const DAWN = { wind: 1, insects: 0.25, wood: 0, low: 0, behind: false, first: ['monkey', 'crow'], wild: { monkey: 2, crow: 1 }, every: [9, 17] };
 
 // Where the wind dies and the forest holds its breath: [from km, to km] of the real road, one km is about 14 seconds. Only the wheels, the rider's breath and what is meant to come there are heard.
 export const CALMS = [[3.1, 4.2], [9.1, 10], [14.7, 15.6], [19.3, 20.3], [24.7, 25.6]];

@@ -9,7 +9,7 @@ import { covered, skeletonGlove } from './assets.js';
 import { buildCyclist, pose, shoulder, gloved, standard, turnHand, pickGrip, shade, GRIPS } from './cyclist.js';
 import { parked } from './friend.js';
 import { inFront } from './tv.js';
-import { place, play, footfall } from './sound.js';
+import { place, hardStep } from './sound.js';
 import { WAKE } from './story.js';
 
 // ---------- config: places are [metres in front of the boulder where the television stood, metres to its right, metres up] ----------
@@ -58,12 +58,12 @@ export function filmWake(dt, t, hud) { // every frame, instead of the ride
   film.time += dt; const s = film.stage, T = film.time; let lids = 1.6;
   if (s === 'dark') { lids = 0; if (T > TIME.dark) next('stir'); }
   else if (s === 'stir') { lids = 0.62 * smooth(0.2, 1.5, T) * (1 - smooth(2.2, 3.1, T)); if (T > TIME.stir) next('steps'); }
-  else if (s === 'steps') { lids = 0; if (trod < STEPS.length && T > STEPS[trod]) { footfall(0.2 + 0.09 * trod, 0.75 - 0.12 * trod, trod === 3 ? 0.7 : 0.82); trod++; } if (T > TIME.steps) { man.group.visible = true; next('see'); } }
+  else if (s === 'steps') { lids = 0; if (trod < STEPS.length && T > STEPS[trod]) { hardStep(0.16 + 0.1 * trod, 0.75 - 0.12 * trod, 0.94 + 0.03 * (trod % 2)); trod++; } if (T > TIME.steps) { man.group.visible = true; next('see'); } }
   else if (s === 'see') { lids = 1.6 * smooth(0.1, 1.9, T); if (T > TIME.see && words(hud, WAKE.call)) next('bend'); }
-  else if (s === 'bend') { if (trod < 2 && T > 0.35 + 0.5 * trod) footfall(0.3, 0.1, 0.75 + 0.06 * trod++); if (T - dt < 1.2 && T >= 1.2) play('rustle', 0.2, 0.1, 0.85, 0.1); if (T > TIME.bend) next('offer'); }
+  else if (s === 'bend') { if (trod < 2 && T > 0.35 + 0.5 * trod) hardStep(0.4, 0.1, 0.93 + 0.05 * trod++); if (T > TIME.bend) next('offer'); }
   else if (s === 'offer') { if (!shown) { shown = WAKE.hand; hud.talk(...shown); hud.offer(WAKE.grab, () => { tap = true; }); } if (tap && T > 0.5) { shown = null; hud.offer(''); hud.talk(''); next('grab'); } tap = false; }
-  else if (s === 'grab') { if (T - dt < 0.75 && T >= 0.75) play('rustle', 0.34, 0, 1.1, 0.05); if (T > TIME.grab) next('pull'); }
-  else if (s === 'pull') { if (trod < 2 && T > 1.1 + 0.6 * trod) footfall(0.3, trod ? 0.15 : -0.2, 0.72 + 0.05 * trod++); if (T > TIME.pull) next('let'); }
+  else if (s === 'grab') { if (T > TIME.grab) next('pull'); }
+  else if (s === 'pull') { if (T > TIME.pull) next('let'); }
   else if (s === 'let') { if (T > TIME.let) next('talk'); }
   else if (s === 'talk') { if (words(hud, WAKE.talk)) next('bikes'); }
   else if (s === 'bikes') { if (T > TIME.bikes || (tap && T > 1)) next('out'); }

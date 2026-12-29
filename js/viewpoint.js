@@ -2,7 +2,7 @@
 // the valley full of fog; on the right a gravel car park; and a tree has come down across the road ahead. Also the kilometre stones along the way.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GOAL_Z, ROAD_HALF, GLSL, PARK, hill, rim, DAY } from './config.js';
+import { GOAL_Z, ROAD_HALF, GLSL, PARK, hill, rim, DAY, MOBILE, SLAB_AT } from './config.js';
 import { scene, U } from './core.js';
 import { BEND, BEND_GLSL } from './route.js';
 import { tex, branchTex, clump, bole } from './assets.js';
@@ -11,7 +11,7 @@ import { picture, rnd, emblem, onArc, FONT } from './paint.js';
 import { STONE, KM } from './story.js';
 
 // ---------- config ----------
-const SLAB = { x: -12.6, z: GOAL_Z - 22, w: 2.15, h: 3.9, d: 0.6, turn: 0.78 }; // turn: it faces the road, and whoever comes up it
+const SLAB = { ...SLAB_AT, w: 2.15, h: 3.9, d: 0.6 };
 const BOULDERS = [ // beside the slab, seen from the front: metres to its right, metres in front of it, half sizes. The first one carries the television
   [3.0, 0.1, 1.2, 0.72, 0.86], [-3.5, 1.5, 2.1, 0.42, 0.75], [5.1, 1.0, 0.95, 0.4, 0.65], [-1.9, -1.0, 0.6, 0.4, 0.5], [7.9, -1.6, 0.9, 0.55, 0.8],
 ];
@@ -19,6 +19,7 @@ const TREE = { x: 8.4, z: GOAL_Z - 24, long: 14.5, thick: 0.55, turn: 0.1 }; // 
 const POSTS = [2, -4, -10, -20.5, -27].map(z => [-(ROAD_HALF + 1.1), GOAL_Z + z]); // low concrete posts along the terrace, white and red in turn
 const FOG = { turn: 1.0, x: -7, z: GOAL_Z - 16, banks: [[15, 70, 13, 0.8], [24, 100, 17, 0.9], [38, 150, 24, 1], [62, 230, 36, 1]] }; // which way the valley lies (radians to the left), from where it is measured, and the banks: metres away, width, height, how dense
 const RIDGES = [[430, 10, 26, DAY ? 0x8fa0a6 : 0x18232a, 5], [250, -8, 18, DAY ? 0x62757a : 0x0e161a, 9]]; // the far hills: metres away, height of the crest, how uneven, colour, seed
+const SLOPE = { tufts: MOBILE ? 3200 : 7000, wide: 15, long: 58, near: 8, tall: [0.28, 0.62], blades: 8 }; // the grass behind the terrace: how many tufts, how far down it goes, along how many metres, how far before the goal it begins, metres high, blades in one
 const MISTY = DAY ? DAY.valley : 0x3a4a50;
 
 export const BLOCKS = []; // what a walker cannot go through, as ovals: middle (road space), half sizes across and along, turn
@@ -51,6 +52,25 @@ for (const [x, z, a, , c] of [...BOULDERS, [0, 0, SLAB.w / 2, 0, SLAB.d / 2]]) B
 for (const [x, z] of POSTS) BLOCKS.push({ x, z, a: 0.12, c: 0.12, turn: 0 });
 BLOCKS.push({ x: TREE.x - TREE.long / 2 * Math.cos(TREE.turn), z: TREE.z - TREE.long / 2 * Math.sin(TREE.turn), a: TREE.long / 2 + 0.9, c: 1.5, turn: -TREE.turn });
 
+function slope() { // long grass on the steep ground behind the slab, thickest at the edge, stirred a little by the wind
+  const pos = [], tone = [], index = [], n = SLOPE.blades;
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4, lean = 0.12 + 0.34 * rnd(i, 21), h = 0.6 + 0.4 * rnd(i, 22), x0 = 0.11 * Math.cos(a * 1.7) * rnd(i, 23), z0 = 0.11 * Math.sin(a * 1.7) * rnd(i, 24), w = 0.011 + 0.006 * rnd(i, 25), base = pos.length / 3;
+    for (let j = 0; j <= 3; j++) { const k = j / 3, out = lean * k * k, wide = w * (1 - k * k * 0.96), light = 0.38 + 0.62 * k; for (const s of [-1, 1]) { pos.push(x0 + Math.cos(a) * out - Math.sin(a) * wide * s, h * k * (1 - 0.18 * k), z0 + Math.sin(a) * out + Math.cos(a) * wide * s); tone.push(light, light, light * (1 - 0.15 * k)); } if (j) { const o = base + j * 2; index.push(o - 2, o - 1, o, o - 1, o + 1, o); } }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tone, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(index); // lit like the ground it stands on
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'slope';
+  m.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec3 at = instanceMatrix[3].xyz; transformed.xz += vec2(0.09, 0.05) * position.y * position.y * (sin(uTime * 1.25 + at.x * 0.6 + at.z * 0.45) + 0.4 * sin(uTime * 2.9 + at.z * 1.9)); }'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); };
+  const o = new THREE.InstancedMesh(g, m, SLOPE.tufts), put = new THREE.Object3D(), c = new THREE.Color();
+  for (let i = 0; i < SLOPE.tufts; i++) {
+    let z = GOAL_Z + SLOPE.near - SLOPE.long * rnd(i, 31), deep = SLOPE.wide * rnd(i, 32) ** 1.6 - 2.3, x = -rim(z) - deep; if (i % 5 === 0) { ({ x, z } = beside(-5 + 13.5 * rnd(i, 31), -1.15 - 3 * rnd(i, 32) ** 1.4)); deep = 0.6; } // every fifth stands right behind the stones
+    const size = SLOPE.tall[0] + (SLOPE.tall[1] - SLOPE.tall[0]) * rnd(i, 33) * Math.min(1, Math.max(0.3, 0.75 + deep * 0.25));
+    put.position.set(x, hill(x, z) - 0.03, z); put.rotation.set(0, rnd(i, 34) * 6.28, 0); put.scale.set(size * 1.5, size, size * 1.5); put.updateMatrix(); o.setMatrixAt(i, put.matrix);
+    const dry = rnd(i, 35); o.setColorAt(i, dry > 0.86 ? c.setHex(0x8b8552) : c.setHex(0x4e6a2c).lerp(new THREE.Color(0x75854a), rnd(i, 36)));
+  }
+  return o;
+}
+
 const far = [], stones = [], seen = { value: 0 };
 export function buildViewpoint() {
   const own = o => { o.traverse(q => { q.frustumCulled = false; }); o.visible = false; scene.add(o); far.push(o); return o; };
@@ -81,7 +101,8 @@ export function buildViewpoint() {
   // ---------- round the terrace: posts, and green that grows up from below its edge ----------
   const post = new THREE.CylinderGeometry(0.105, 0.12, 0.62, 14).translate(0, 0.3, 0);
   [0xa9a8a0, 0x7c1712].forEach((colour, k) => add(mergeGeometries(POSTS.filter((_, i) => i % 2 === k).map(([x, z], i) => post.clone().rotateZ((rnd(i, k) - 0.5) * 0.12).translate(x, 0, z))), grit({ color: new THREE.Color(colour).multiplyScalar(4) })));
-  const green = []; for (let i = 0; i < 90; i++) { const z = GOAL_Z + 6 - 54 * (i + rnd(i, 1)) / 90, deep = 0.3 + 3.2 * rnd(i, 2), x = -rim(z) - deep, s = 0.9 + 1.0 * rnd(i, 3); green.push(clump(9, 1.25).scale(s, s * 0.9, s).rotateY(i).translate(x, hill(x, z) + 0.35 * s, z)); }
+  const green = []; for (let i = 0; i < 90; i++) { const z = GOAL_Z + 6 - 54 * (i + rnd(i, 1)) / 90, deep = 4.5 + 7 * rnd(i, 2), x = -rim(z) - deep, s = 0.9 + 1.0 * rnd(i, 3); green.push(clump(9, 1.25).scale(s, s * 0.9, s).rotateY(i).translate(x, hill(x, z) + 0.2 * s, z)); }
+  own(slope());
   add(mergeGeometries(green), thin(new THREE.MeshLambertMaterial({ map: branchTex, color: 0x74855c, alphaTest: 0.36, side: THREE.DoubleSide })));
 
   // ---------- the fallen tree ----------

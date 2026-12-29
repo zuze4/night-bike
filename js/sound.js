@@ -1,4 +1,4 @@
-// Every sound is computed in code when the page loads, except the breathing, a real, frightened man (assets/breath.mp3), the animals (assets/animals.mp3, elephant.mp3, wolf.mp3 and crow.mp3), the running steps (assets/steps.mp3) what is on the radios (assets/radio.mp3), the falling tree (assets/tree.mp3), the tyres (assets/tyre.mp3), the bicycle hitting the road (assets/crash.mp3), the rider's cry as it goes (assets/yell.mp3) and the scream (assets/scream.mp3).
+// Every sound is computed in code when the page loads, except the breathing, a real, frightened man (assets/breath.mp3), the animals (assets/animals.mp3, elephant.mp3, wolf.mp3 and crow.mp3), the running steps (assets/steps.mp3), the steps on the paving (assets/concrete.mp3) what is on the radios (assets/radio.mp3), the falling tree (assets/tree.mp3), the tyres (assets/tyre.mp3), the bicycle hitting the road (assets/crash.mp3), the rider's cry as it goes (assets/yell.mp3) and the scream (assets/scream.mp3).
 // js/dread.js says in `place` how afraid the rider is; updateSound() turns that and the bicycle into sound.
 import { MOBILE, MAX_SPEED, rand, smooth } from './config.js';
 import { bike } from './bike.js';
@@ -278,7 +278,7 @@ const zooIn = (async () => {
 })();
 const cryIn = (async () => {
   try { cry = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await getFile('scream.mp3')); } catch (e) { console.warn('no scream', e); }
-  for (const k of ['crash', 'yell']) try { bank[k] = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await getFile(k + '.mp3')); } catch (e) { console.warn('no sound of', k, e); }
+  for (const k of ['crash', 'yell', 'concrete']) try { bank[k] = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await getFile(k + '.mp3')); } catch (e) { console.warn('no sound of', k, e); }
   try { bank.timber = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await getFile('tree.mp3')); } catch (e) { console.warn('no falling tree', e); }
 })();
 export const soundsReady = Promise.allSettled([made, cryIn, lungsIn, tapeIn, feetIn, zooIn]);
@@ -384,6 +384,14 @@ function tread(gain, pan, rate, echo, later = 0) { // one real running step on d
   const s = new AudioBufferSourceNode(ctx, { buffer: feet, playbackRate: rate }), p = new StereoPannerNode(ctx, { pan: Math.max(-1, Math.min(1, pan)) });
   s.connect(new GainNode(ctx, { gain })).connect(p).connect(out); p.connect(new GainNode(ctx, { gain: echo })).connect(wet);
   s.start(ctx.currentTime + later, STEPS.first + trod * STEPS.every, STEPS.len);
+}
+const HARD = { count: 12, first: 0.1, every: 0.5, len: 0.4 }; // assets/concrete.mp3: steps in soft shoes on concrete, laid out like the ones on leaves
+let hard = -1;
+export function hardStep(gain, pan, rate) { // one step on the paving
+  if (!bank.concrete || !ctx || !on || ctx.state !== 'running') return;
+  hard = (hard + 1 + Math.floor(Math.random() * (HARD.count - 1))) % HARD.count;
+  const s = new AudioBufferSourceNode(ctx, { buffer: bank.concrete, playbackRate: rate }), p = new StereoPannerNode(ctx, { pan: Math.max(-1, Math.min(1, pan)) });
+  s.connect(new GainNode(ctx, { gain })).connect(p).connect(out); p.connect(new GainNode(ctx, { gain: 0.12 })).connect(wet); s.start(0, HARD.first + hard * HARD.every, HARD.len);
 }
 export function footfall(gain, pan, rate) { if (ctx && on && ctx.state === 'running') tread(gain, pan, rate, 0.35); } // one slow step of somebody walking
 export function scurry(what, pan) { // something small and quick, made of the recorded steps on leaves played fast: 'burst', 'paws' or 'away'

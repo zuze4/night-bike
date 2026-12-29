@@ -40,7 +40,7 @@ const GROUND = { behind: 24, ahead: 236, step: 2 };
 
 // ---------- ground: one strip that moves along with the rider; js/night.js shapes and paints it ----------
 const ground = (() => {
-  const xs = [-75, -56, -42, -32, -25, -19, -14.5, -11, -8.5, -6.8, -5.6, -4.7, -3.2, -1.6, 0, 1.6, 3.2, 4.7, 5.6, 6.8, 8.5, 11, 14.5, 19, 25, 32, 42, 56, 75];
+  const xs = [-75, -56, -47, -41, -36, -32, -28.5, -25.5, -23, -21, -19.5, -18.2, -17, -15.8, -14.5, -11, -8.5, -6.8, -5.6, -4.7, -3.2, -1.6, 0, 1.6, 3.2, 4.7, 5.6, 6.8, 8.5, 11, 14.5, 19, 25, 32, 42, 56, 75];
   const n = (GROUND.behind + GROUND.ahead) / GROUND.step, g = new THREE.PlaneGeometry(1, GROUND.behind + GROUND.ahead, xs.length - 1, n).rotateX(-Math.PI / 2).translate(0, 0, (GROUND.behind - GROUND.ahead) / 2);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) p.setX(i, xs[i % xs.length]);
