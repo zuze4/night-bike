@@ -35,8 +35,8 @@ export function buildClues() {
   const rail = add(new THREE.Mesh(mergeGeometries(parts), cloth), RAIL.z); rail.position.set(RAIL.x, RAIL.y, RAIL.z); rail.rotation.y = RAIL.turn;
 }
 const heard = { skid: -START_Z > CLUES.lost.at, bell: -START_Z > CLUES.prints.at - 30 };
-export function updateClues(z) {
-  for (let i = 0; i < all.length; i++) { const d = z - all[i][1]; all[i][0].visible = d > -14 && d < 70; }
+export function updateClues(z, way = 1) { // way: -1 on the way back
+  for (let i = 0; i < all.length; i++) { const d = (z - all[i][1]) * way; all[i][0].visible = d > -14 && d < 70; }
   if (DAY) return;
   if (!heard.skid && -z >= CLUES.lost.at - 25) { heard.skid = true; play('skid', 0.07, -0.12, 0.94, 1); play('knock', 0.05, -0.15, 0.6, 1, 0.8); } // far ahead in the fog
   if (!heard.bell && -z >= CLUES.prints.at - 30) { heard.bell = true; play('bell', 0.035, -0.7, 0.95, 1); }

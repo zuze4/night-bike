@@ -1,4 +1,5 @@
 // Downloads the files in assets/ and counts how much has arrived, for the bar on the title screen.
+import { DAY } from './config.js';
 // ---------- config ----------
 // Sizes in kilobytes, only used to draw the bar; a file that is not listed still loads.
 const KB = {
@@ -7,6 +8,7 @@ const KB = {
   'asphalt_n.webp': 354,
   'bark.webp': 237,
   'bark_n.webp': 220,
+  'birds.mp3': 436,
   'breath.mp3': 355,
   'cedar.webp': 96,
   'cedar_n.webp': 206,
@@ -17,6 +19,7 @@ const KB = {
   'fallen.webp': 121,
   'fern.webp': 99,
   'fern_n.webp': 15,
+  'hornbill.mp3': 172,
   'leather.webp': 33,
   'leather_n.webp': 48,
   'leaves.webp': 96,
@@ -31,7 +34,7 @@ const KB = {
   'sorrel.webp': 76,
   'sorrel_n.webp': 17,
   'wolf.mp3': 61,
-  'steps.mp3': 126,
+  'steps.mp3': 202,
   'tree.mp3': 130,
   'tyre.mp3': 103,
   'yell.mp3': 18,
@@ -39,6 +42,7 @@ const KB = {
   'weed_n.webp': 30,
 };
 
+if (!DAY) for (const k of ['birds.mp3', 'hornbill.mp3']) delete KB[k]; // only heard by day
 const total = Object.values(KB).reduce((a, b) => a + b, 0), got = {};
 export const progress = { done: 0, mb: 0, totalMb: total / 1024, changed: null }; // done: 0 to 1; changed: called whenever more has arrived
 function count(name, kb) {

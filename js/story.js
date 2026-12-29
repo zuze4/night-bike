@@ -13,7 +13,17 @@ export const WAKE = {
     ['นักปั่น', 'ผมขึ้นมาตั้งแต่เช้ามืด ไม่เจอใครเลยนะ', 'away'],
     ['นักปั่น', 'ลงไปที่ด่านกันเถอะ เธออาจรออยู่ข้างล่างแล้วก็ได้', 'bikes'],
   ],
-  card: ['ขากลับ กม.30 ลงไปหน้าด่าน', 'กำลังสร้าง'], // until the ride back is there
+};
+
+// The way back, km 30 down to the gate (js/home.js, js/morning.js), in metres ridden from the viewpoint. guide: the man rides ahead, so many metres, and looks back at these places.
+// birds: hornbills fly over, from which side (-1 left, 1 right). deer: where one grazes, on which side, its size, and metres farther from the road.
+export const HOME = {
+  guide: { near: 8.5, looks: [60, 640, 1500, 2600, 3560, 4400] },
+  birds: [[430, -1], [1980, 1], [3300, -1], [4480, 1]],
+  deer: [[905, 1, 0.95, 0], [911, 1, 0.78, 2.2], [2290, -1, 1, 0.6], [2950, 1, 0.9, 0], [3790, -1, 0.95, 0], [3796, -1, 0.75, 1.8], [3802, -1, 0.85, 3.4]],
+  sound: { wind: 0.7, insects: 0.15, wood: 0, low: 0, behind: false, first: ['hornbill'], wild: { hornbill: 2, monkey: 1, crow: 1 }, every: [18, 34] }, // what is heard besides the birds of the morning, like DAWN
+  song: [0.35, 1],                      // how loud those birds are in the mist at the top, and once the sun is out
+  card: ['หน้าด่าน', 'รายงานเจ้าหน้าที่และสรุปเบาะแส กำลังสร้าง'], // until that is there
 };
 
 // The sheet of paper to read while the game loads.
@@ -146,7 +156,7 @@ export const NAVI = { gate: 'หน้าด่าน', shrine: 'ศาลเจ
 // then, after the hares and the ghost of km 22, a red light that floats out of the trees on one `side` (-1 left, 1 right) and turns out, under the road lamp at 3875 m, to be the friend:
 // `near` metres ahead, and from there drawn away again until km 28. looks: where each looks back.
 // who: 'other' (part 1's secret): on her bicycle and in her colours, but broader, with short hair, without a helmet and with one bare hand; and never once looks back.
-export const FRIEND = { rides: true, who: 'woman', parts: [{ from: 0, to: 1333 }, { from: 3710, to: 4695, side: -1, near: 30, who: 'other' }], looks: { woman: [70, 330, 760, 1096, 3866], man: [150, 520, 900], other: [] } };
+export const FRIEND = { rides: true, who: 'woman', parts: [{ from: 0, to: 1333 }, { from: 3710, to: 4695, side: -1, near: 30, who: 'other' }], looks: { woman: [70, 330, 760, 1096, 3866], man: [150, 520, 900], other: [], guide: [] } };
 // A great tree cracks, groans and comes down somewhere ahead: metres ridden (km 29). It is the one that lies across the road at the end.
 export const TIMBER = 4833;
 

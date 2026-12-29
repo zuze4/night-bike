@@ -57,10 +57,12 @@ export function buildGiants() {
     trees[name] = { group: g, back, next: 0, at: GIANTS.filter(q => q[2] === name).concat(!DAY && name === 'she' ? [[...NOT_A_TREE, 'she', true]] : []).sort((a, b) => a[0] - b[0]), creaked: false };
   }
 }
+let way = 1; // -1 on the way back: they come in the other order
+export function turnGiants() { way = -1; for (const name in trees) { trees[name].at.reverse(); trees[name].next = 0; } }
 export function updateGiants(dt, t, z) {
   for (const name in trees) {
-    const q = trees[name]; while (q.next < q.at.length && z < -q.at[q.next][0] - 8) q.next++;
-    const here = q.at[q.next], gap = here ? z + here[0] : 1e4; q.group.visible = gap < SHOWN; if (q.back) q.back.visible = gap < PALE.from; if (!q.group.visible) continue;
+    const q = trees[name]; while (q.next < q.at.length && (z + q.at[q.next][0]) * way < -8) q.next++;
+    const here = q.at[q.next], gap = here ? (z + here[0]) * way : 1e4; q.group.visible = gap < SHOWN; if (q.back) q.back.visible = gap < PALE.from; if (!q.group.visible) continue;
     const [at, x, , awake] = here, side = Math.sign(x), k = awake ? smooth(NEAR.wakes, NEAR.there, gap) : 0, g = q.group, px = x - side * NEAR.out * k; g.position.set(px, hill(px, -at), -at);
     if (q.back) { q.back.position.set(px * 1.06, hill(px, -at) + 4, -at - PALE.away); q.back.material.uniforms.uOn.value = PALE[name] * smooth(PALE.from, PALE.to, gap); }
     g.scale.set(-side, 1, 1); g.rotation.set(0, -side * (0.12 + NEAR.turn * k), side * NEAR.lean * k * (1 + 0.15 * Math.sin(t * 0.9)));

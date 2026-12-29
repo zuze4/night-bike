@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { BEND, BEND_GLSL, END_HEADING } from './route.js';
-import { QUALITY, PACE, BLOOM, EXPOSURE, SKY_KEYS, MOON, FIELD, FIELD_AHEAD, ROAD_HALF, GRASS_N, SEEN, DUST_N, GLSL, rand, smooth, view } from './config.js';
+import { QUALITY, PACE, BLOOM, EXPOSURE, SKY_KEYS, HOME_SKY, HAZE, BACK, MOON, FIELD, FIELD_AHEAD, ROAD_HALF, GRASS_N, SEEN, DUST_N, GLSL, rand, smooth, view } from './config.js';
 
 // ---------- renderer / scene ----------
 export const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -18,7 +18,7 @@ document.body.prepend(renderer.domElement);
 export const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(SKY_KEYS[0].horizon, 0, 1); // drawn by js/dread.js, which gives near and far another meaning
 export const camera = new THREE.PerspectiveCamera(70, view.wide / view.high, 0.1, 2000);
-scene.add(camera);
+scene.add(camera); camera.userData.rides = true; // stays with the rider when the road is turned round (js/home.js)
 export const body = new THREE.Group(); // the rider's shoulders: carries the bicycle, and stays facing the road when the head turns
 camera.add(body);
 
@@ -97,18 +97,19 @@ export const BEAM_GLSL = `
     return ${AURA} * uBulb.w * (atan((d - b) / h) + atan(b / h)) / h * exp(-h * 0.10 - length(l) * 0.022); }
 `;
 
+export const DAWN_GLOW = n => `uDawnCol * uDawn.w * (0.42 * pow(max(dot(${n}, uDawn.xyz), 0.0), 4.0) + 0.5 * pow(max(dot(${n}, uDawn.xyz), 0.0), 24.0))`; // mist lit from behind by the low sun
 // ---------- sky (follows the camera) ----------
 export const backdrop = new THREE.Group();
-scene.add(backdrop);
+scene.add(backdrop); backdrop.userData.rides = true;
 const dome = new THREE.Mesh(
   new THREE.SphereGeometry(1700, 32, 24),
   new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { ...U, uBeam: BEND.uBeam, uBulb: BEND.uBulb },
+    side: THREE.BackSide, depthWrite: false, uniforms: { ...U, uBeam: BEND.uBeam, uBulb: BEND.uBulb, uDawn: BEND.uDawn, uDawnCol: BEND.uDawnCol },
     vertexShader: `varying vec3 vP;
       void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: BEAM_GLSL + `uniform vec3 uTop, uHorizon, uSunCol, uSunDir; uniform float uMist; varying vec3 vP; // nothing but fog, with the moon somewhere behind it; js/dread.js repeats the lit part
+    fragmentShader: BEAM_GLSL + `uniform vec3 uTop, uHorizon, uSunCol, uSunDir; uniform float uMist; uniform vec4 uDawn; uniform vec3 uDawnCol; varying vec3 vP; // nothing but fog, with the moon somewhere behind it; js/dread.js repeats the lit part
       void main(){ vec3 d = normalize(vP); float s = max(dot(d, uSunDir), 0.0), low = exp(-max(d.y, 0.0) * 2.4);
-        gl_FragColor = vec4(mix(uTop, uHorizon, low) + uSunCol * (pow(s, 26.0) * 0.30 + pow(s, 420.0) * 0.9) + ${GLOW} * uMist * lampBeam(d) + aura(d, 1000.0), 1.0); }`,
+        gl_FragColor = vec4(mix(uTop, uHorizon, low) + uSunCol * (pow(s, 26.0) * 0.30 + pow(s, 420.0) * 0.9) + ${GLOW} * uMist * lampBeam(d) + aura(d, 1000.0) + ${DAWN_GLOW('d')}, 1.0); }`,
   })
 );
 dome.renderOrder = 1; // drawn after everything solid, so that no time goes into fog that is hidden
@@ -116,7 +117,7 @@ backdrop.add(dome);
 // ---------- lights ----------
 export const hemi = new THREE.HemisphereLight();
 export const sun = new THREE.DirectionalLight();
-scene.add(hemi, sun, sun.target);
+scene.add(hemi, sun, sun.target); for (const o of [hemi, sun, sun.target]) o.userData.rides = true;
 
 // ---------- things that repeat along the road: only those near enough to be seen are drawn, the nearest first, so that they hide the rest from the graphics chip ----------
 const strips = [];
@@ -161,7 +162,7 @@ function addField(base, count, opts) {
   strip(g, sown, null, FIELD, -FIELD / 2, SEEN.grass, true);
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: U.uTime, uOrigin: U.uOrigin, uSunCol: U.uSunCol, uGlow: U.uGlow }, opts.uniforms);
+    Object.assign(s.uniforms, { uTime: U.uTime, uOrigin: U.uOrigin, uSunCol: U.uSunCol, uGlow: U.uGlow, uBack: BACK }, opts.uniforms);
     s.vertexShader = `uniform float uTime; uniform vec2 uOrigin; attribute vec4 aSeed; attribute float aHead;
       varying vec3 vTint; varying float vTip; varying float vSide;\n` + (opts.head || '') + GLSL + s.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
@@ -169,7 +170,7 @@ function addField(base, count, opts) {
         const float S = ${FIELD.toFixed(1)};
         vec2 off = vec2(0.0, mod(aSeed.y * S - uOrigin.y, S) - 0.5 * S);
         vec2 root = vec2((aSeed.x - 0.5) * 32.0, off.y + uOrigin.y); // a strip along the road
-        float size = (${opts.cover}) * (1.0 - smoothstep(0.36 * S, 0.5 * S, abs(off.y))) * smoothstep(${(FIELD_AHEAD - SEEN.grass).toFixed(1)}, ${(FIELD_AHEAD - SEEN.grass + 6).toFixed(1)}, off.y);
+        vec2 here = onMap(root); float size = (${opts.cover}) * (1.0 - smoothstep(0.36 * S, 0.5 * S, abs(off.y))) * smoothstep(${(FIELD_AHEAD - SEEN.grass).toFixed(1)}, ${(FIELD_AHEAD - SEEN.grass + 6).toFixed(1)}, off.y);
         float patchy = gnoise(root * 0.11);
         size *= (0.6 + 0.85 * aSeed.w * aSeed.w) * smoothstep(0.12, 0.42, gnoise(root * 0.6 + 3.0));
         float tall = 0.45 + 0.6 * patchy;
@@ -189,7 +190,7 @@ function addField(base, count, opts) {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vTint * uSunCol * vTip * vTip * (0.12 + 0.55 * uGlow);'); // sun through the blades
   };
   const m = new THREE.Mesh(g, mat);
-  m.frustumCulled = false;
+  m.frustumCulled = false; m.userData.rides = true;
   scene.add(m);
   return m;
 }
@@ -225,7 +226,7 @@ export function makeParticles(n, color) {
       void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = 1.0 - smoothstep(0.1, 1.0, r);
         gl_FragColor = vec4(uColor * (1.08 - 0.25 * gl_PointCoord.y), a * vA); }`,
   }));
-  pts.frustumCulled = false;
+  pts.frustumCulled = false; pts.userData.rides = true;
   scene.add(pts);
   return { pos, data, color: uColor.value };
 }
@@ -259,9 +260,9 @@ export function updateDust(dt, x, z, dx, dz, speed, power) {
 }
 
 // ---------- time of day ----------
-const keys = SKY_KEYS.map(k => ({ ...k, top: new THREE.Color(k.top), horizon: new THREE.Color(k.horizon), sun: new THREE.Color(k.sun), hemiS: new THREE.Color(k.hemiS), hemiG: new THREE.Color(k.hemiG) }));
+const mixing = list => list.map(k => ({ ...k, top: new THREE.Color(k.top), horizon: new THREE.Color(k.horizon), sun: new THREE.Color(k.sun), hemiS: new THREE.Color(k.hemiS), hemiG: new THREE.Color(k.hemiG) })), upward = mixing(SKY_KEYS), homeward = mixing(HOME_SKY);
 export function updateSky(progress, heading) { // heading: which way the rider faces, so the moon stays where it is
-  let i = 0;
+  const keys = BACK.value ? homeward : upward; let i = 0;
   while (i < keys.length - 2 && progress > keys[i + 1].at) i++;
   const a = keys[i], b = keys[i + 1], t = THREE.MathUtils.clamp((progress - a.at) / (b.at - a.at), 0, 1);
   const mix = THREE.MathUtils.lerp;
@@ -275,7 +276,7 @@ export function updateSky(progress, heading) { // heading: which way the rider f
   hemi.intensity = mix(a.hemiI, b.hemiI, t);
   sun.color.copy(U.uSunCol.value);
   sun.intensity = mix(a.sunI, b.sunI, t);
-  const az = END_HEADING + MOON - heading;
+  const az = END_HEADING + MOON - heading + BACK.value * HAZE.sun_at;
   const el = THREE.MathUtils.degToRad(mix(a.elev, b.elev, t));
   U.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   const le = Math.max(el, 0.24); // the light stays a little higher than the disc so the ground is still lit

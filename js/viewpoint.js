@@ -147,13 +147,13 @@ export function buildViewpoint() {
   for (let i = 1; i < 5; i++) {
     const g = new THREE.Group(), z = -i * 1000, x = -(ROAD_HALF + 1.7);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.8), clearer(new THREE.MeshStandardMaterial({ roughness: 0.6, map: picture(184, 320, (c, w, h) => { c.fillStyle = '#c9c9c2'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.fillStyle = '#15120f'; c.textBaseline = 'middle'; c.font = `700 62px ${FONT}`; c.fillText('กม.', w / 2, 100); c.font = `800 120px ${FONT}`; c.fillText(KM.first + i, w / 2, 210); for (let k = 0; k < 9; k++) { c.fillStyle = `rgba(20,24,10,${0.1 + 0.2 * rnd(k, i)})`; c.fillRect(rnd(k, 5) * w, h * rnd(k, 6), 5 + 30 * rnd(k, 7), h); } }) })));
-    face.position.set(0, 0.42, 0.125); g.add(new THREE.Mesh(body, white), face);
+    face.position.set(0, 0.42, 0.125); g.add(new THREE.Mesh(body, white), face); if (DAY) { const f = face.clone(); f.position.z = -0.125; f.rotation.y = Math.PI; g.add(f); }
     g.position.set(x, -0.04, z); g.rotation.set(0, 0.12, (rnd(i, 9) - 0.5) * 0.12); g.traverse(o => { o.frustumCulled = false; }); g.visible = false; scene.add(g); stones.push(g);
   }
 }
-export function updateViewpoint(z) {
+export function updateViewpoint(z, way = 1) { // way: -1 on the way back
   const left = z - GOAL_Z, near = left < 190;
   for (let i = 0; i < far.length; i++) far[i].visible = near;
   seen.value = Math.min(1, Math.max(0, (75 - left) / 60));
-  for (let i = 0; i < stones.length; i++) { const d = z - stones[i].position.z; stones[i].visible = d > -5 && d < 120; }
+  for (let i = 0; i < stones.length; i++) { const d = (z - stones[i].position.z) * way; stones[i].visible = d > -5 && d < 120; }
 }

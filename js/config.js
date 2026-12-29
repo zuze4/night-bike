@@ -27,7 +27,7 @@ export const DAY = false ? {
   signs: 0.55,                            // how bright the road signs are without the lamp
   valley: 0xb4c0c4,                       // the mist over the valley at the viewpoint
 } : null;
-export const MORNING = !!DAY && !PARAMS.has('start'); // Day Bike begins at the viewpoint, with js/wake.js; ?start=0 still rides up from the gate, for testing
+export const MORNING = !!DAY && !PARAMS.has('start'); // ?back=METRES goes straight to the way back; Day Bike begins at the viewpoint, with js/wake.js; ?start=0 still rides up from the gate, for testing
 export const START_Z = -Math.min(ROUTE_LEN - 20, Math.max(0, MORNING ? ROUTE_LEN : Number(PARAMS.get('start')) || 0)); // ?start=600 for testing
 export const FIELD = 84;                  // side of the grass square that follows the rider
 export const FIELD_AHEAD = 32;
@@ -53,6 +53,13 @@ export const SKY_KEYS = DAY ? [
   { at: 0.975, top: 0x06090a, horizon: 0x11181a, sun: 0x120f0d, sunI: 0.1, hemiS: 0x7f807a, hemiG: 0x191614, hemiI: 0.05, elev: 23, glow: 1 },
   { at: 1.0, top: 0x070b10, horizon: 0x182126, sun: 0x5a6c78, sunI: 0.7, hemiS: 0x7f98a0, hemiG: 0x191a18, hemiI: 0.16, elev: 17, glow: 1 }, // the sky opens at the viewpoint
 ];
+export const HOME_SKY = [ // the way back: the sun climbs, the mist turns gold and then lets the blue through
+  { at: 0.0, top: 0xa3b8c8, horizon: 0xc2cac8, sun: 0xffe2b4, sunI: 3.4, hemiS: 0xdfe9ee, hemiG: 0x6a6a48, hemiI: 3.5, elev: 21, glow: 0.5 },
+  { at: 0.18, top: 0x86b4d6, horizon: 0xdcd8c2, sun: 0xffd592, sunI: 7.4, hemiS: 0xdcebe6, hemiG: 0x7c8040, hemiI: 3.9, elev: 23, glow: 0.8 },
+  { at: 0.55, top: 0x68a8de, horizon: 0xd2dfd6, sun: 0xffdfa6, sunI: 8.0, hemiS: 0xdaeef0, hemiG: 0x78883c, hemiI: 4.1, elev: 28, glow: 0.8 },
+  { at: 1.0, top: 0x559fe4, horizon: 0xc6e0ea, sun: 0xffeec8, sunI: 8.2, hemiS: 0xdcf0fa, hemiG: 0x788a3c, hemiI: 4.2, elev: 35, glow: 0.7 },
+];
+export const HAZE = { from: 1, to: 0.62, pocket: 0.75, dip: [1.2, 4.5], sun: [0.01, 0.12], glow: 0.7, colour: 1.52, sun_at: Math.PI, blur: 0.28 }; // on the way back: how thick the mist is at first and later (1 as DAY.fog), how much more lies in a dip of so many metres, over which share of the way the sun comes through, how golden the mist is towards it, how much of the colour is kept, how far round the sun has gone since the film, so that much of the way leads towards it, and how much of the blur of speed is left
 export const FOG = DAY ? DAY.fog : 0.099;                 // how thick the fog is; larger hides things sooner
 export const FOG_DRIFT = 0.22;            // how fast it moves; 1 is a wind, 0 hangs still
 export const MOON = -0.95;                // radians to the right of straight ahead, when standing at the viewpoint: over the valley on the left
@@ -60,6 +67,8 @@ export const MOON = -0.95;                // radians to the right of straight ah
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 // The viewpoint at km 30: a paved terrace on the left with the valley behind it, a gravel car park on the right. The road itself runs on.
+// The way back (js/home.js): the road is ridden from the viewpoint to the gate, and road space is turned half round. BACK.value is 1 then; onMap() turns a place back to where it is on the way up. hill() below always takes the way up; the GLSL has onMap() too.
+export const BACK = { value: 0 }, FLIP = ROUTE_LEN - 1, onMap = z => BACK.value ? -FLIP - z : z;
 const VALLEY = { edge: 17, deep: 34, over: 18, before: 4, after: 44, soft: 14 }; // metres from the road to the edge of the terrace, how far the ground falls and over what width, where the view opens and closes (from the goal), and how gradually
 export const PARK = { from: 6.2, to: 24, before: 8, after: 24 };
 export const SLAB_AT = { x: -12.6, z: GOAL_Z - 22, turn: 0.78 }; // the carved slab: it faces the road, and whoever comes up it
@@ -74,6 +83,7 @@ export const hill = (x, z) => peak(x, z) + smooth(8, 110, Math.abs(x)) *
 
 // The same hill function in GLSL, plus noise. Keep in step with hill().
 export const GLSL = `
+  uniform float uBack; vec2 onMap(vec2 p){ return mix(p, vec2(-p.x, ${(-FLIP).toFixed(1)} - p.y), uBack); }
   #define ROAD_HALF ${ROAD_HALF.toFixed(2)}
   float peak(vec2 p){ float d = p.y - (${SHRINE_Z.toFixed(1)}), a = ${PEAK.from.toFixed(1)} - 5.0 * max(smoothstep(14.0, 24.0, d), 1.0 - smoothstep(-32.0, -22.0, d));
     return ${PEAK.high.toFixed(1)} * smoothstep(a, a + ${PEAK.wide.toFixed(1)}, p.x) * smoothstep(-95.0, -40.0, d) * (1.0 - smoothstep(35.0, 80.0, d)); }

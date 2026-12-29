@@ -2,7 +2,7 @@
 // a pale figure that sinks back into the dark, and the rider's own breath.
 import * as THREE from 'three';
 import { MOBILE, MAX_SPEED, FOG, FOG_DRIFT, START_Z, GOAL_Z, rand, smooth, hill, DAY } from './config.js';
-import { scene, camera, body, U, GLOW, BEAM_GLSL } from './core.js';
+import { scene, camera, body, U, GLOW, BEAM_GLSL, DAWN_GLOW } from './core.js';
 import { BEND, BEND_GLSL, bent } from './route.js';
 import { ghostShape, crouchShape, ghostCloth, NAMES, ROAD, PHONE } from './ghost.js';
 import { place, nextBreath, glimpsed } from './sound.js';
@@ -22,7 +22,7 @@ const MELT = [16, 74];                     // metres: from here things take on t
 
 // ---------- fog ----------
 // Every built-in material uses these. fogNear carries the time and fogFar the strength of the lamp.
-export const MIST = BEAM_GLSL + `
+export const MIST = BEAM_GLSL + `${DAY ? '\n  uniform vec4 uDawn; uniform vec3 uDawnCol;' : ''}
   float mistHash(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float mistNoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(mistHash(i), mistHash(i + vec3(1,0,0)), f.x), mix(mistHash(i + vec3(0,1,0)), mistHash(i + vec3(1,1,0)), f.x), f.y),
@@ -35,6 +35,7 @@ export const MIST = BEAM_GLSL + `
     float t = exp(-deep), y = max(dot(v, viewMatrix[1].xyz) / d, 0.0), beam = lampOn * mistBeam(v);
     vec3 near = fogCol * (0.75 + 0.5 * n) + ${GLOW} * beam * (1.0 - exp(-d * 0.06 * uBeam.z)) * (0.55 + 0.9 * n);
     vec3 sky = fogCol * mix(${(DAY ? DAY.back : 0.38).toFixed(2)}, 1.0, exp(-y * 2.4)) + ${GLOW} * beam; // the same as the dome in js/core.js, so far things melt into it and nothing pops up
+    ${DAY ? `vec3 to = normalize(v) * mat3(viewMatrix), gold = ${DAWN_GLOW('to')}; near += gold * 0.7; sky += gold;` : ''}
     return c * t + mix(near, sky, smoothstep(${MELT[0].toFixed(1)}, ${MELT[1].toFixed(1)}, d)) * (1.0 - t) + aura(normalize(v) * mat3(viewMatrix), d); }
 `;
 Object.assign(THREE.ShaderChunk, {
@@ -77,7 +78,7 @@ export const clearing = { value: 0 }; // 1 where the mist opens for a moment and
       void main(){ vec2 q = vUv * 2.0 - 1.0; float n = mistNoise(vec3(vUv * vec2(5.0, 2.0) + vS.xy, vS.z)) * 0.6 + mistNoise(vec3(vUv * vec2(12.0, 5.0) - vS.yx, vS.z + 4.0)) * 0.4;
         float a = smoothstep(1.0, 0.1, length(q)) * smoothstep(0.32, 0.85, n) * vD * smoothstep(0.0, 0.9, vH) * (1.0 - 0.85 * uOpen); // no hard edge where it meets the road
         gl_FragColor = vec4((vec3(0.0008, 0.001, 0.001) + ${GLOW} * 0.75 * uLamp * mistBeam(vV)) * a, 1.0); }` }));
-  m.frustumCulled = false; m.renderOrder = 5;
+  m.frustumCulled = false; m.renderOrder = 5; m.userData.rides = true;
   scene.add(m);
   m.layers.set(2);
 }
@@ -104,7 +105,7 @@ export function halo(color, size) { // light caught in the fog round a lamp
         vA = lid * smoothstep(9.0, 15.0, d) * exp(-max(0.0, d - 15.0) * 0.05) * uLamp;
         mv.xy += position.xy * vec2(0.10, 0.10 * max(lid, 0.05)) * aBig; vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: 'varying vec2 vUv; varying float vA; void main(){ float r = length(vUv); gl_FragColor = vec4(vec3(2.2, 1.65, 0.75) * vA * (exp(-r * r * 9.0) * 2.0 + 0.10 * exp(-r * 2.0)) * smoothstep(1.0, 0.7, r), 1.0); }' }));
-  m.frustumCulled = false; m.renderOrder = 4;
+  m.frustumCulled = false; m.renderOrder = 4; m.userData.dark = true; // not there by day
   scene.add(m);
 }
 
@@ -123,7 +124,7 @@ export function halo(color, size) { // light caught in the fog round a lamp
     fragmentShader: `varying vec2 vUv; varying float vA, vLid; void main(){ vec2 p = vUv * 4.0; p.y -= p.x * 0.1; float r = length(vUv); // slanted a little towards the nose
       float open = (0.62 - 0.55 * p.x * p.x) * vLid, eye = smoothstep(0.0, 0.16, open - abs(p.y)) * step(abs(p.x), 1.06), iris = exp(-dot(p, p) * 2.2), slit = smoothstep(0.05, 0.13, abs(p.x) + 0.12 * abs(p.y));
       gl_FragColor = vec4((vec3(3.6, 2.35, 0.42) * eye * (0.25 + 1.6 * iris * slit) + vec3(0.10, 0.064, 0.012) * exp(-r * 3.4) * vLid) * vA * smoothstep(1.0, 0.7, r), 1.0); }` }));
-  m.frustumCulled = false; m.renderOrder = 4;
+  m.frustumCulled = false; m.renderOrder = 4; m.userData.dark = true; // not there by day
   scene.add(m);
 }
 

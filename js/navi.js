@@ -1,6 +1,6 @@
 // The navigator: a small map at the side that can be switched on and off (button or M). It shows the road ahead, the places on it, and where the friend is said to be.
 // It never lies, and that is the trouble with it: compare it with what is on the road after km 22.
-import { GOAL_Z, SHRINE_Z, START_Z, DAY } from './config.js';
+import { GOAL_Z, SHRINE_Z, START_Z, DAY, BACK, FLIP } from './config.js';
 import { mapAt } from './route.js';
 import { friends } from './friend.js';
 import { NAVI, CLUES, KM, CHASES } from './story.js';
@@ -34,10 +34,10 @@ export function updateNavi(dt, z, x) {
   g.save(); g.beginPath(); g.rect(0, 0, W, H - foot); g.clip(); g.lineJoin = g.lineCap = 'round';
   for (const [w, colour] of [[8, INK.edge], [4, INK.road]]) { g.beginPath(); for (let s = Math.max(0, d - VIEW.back - 20); s <= Math.min(-GOAL_Z + 40, d + VIEW.ahead + 60); s += VIEW.step) { to(s); g.lineTo(p.u, p.v); } g.lineWidth = w; g.strokeStyle = colour; g.stroke(); }
   g.font = '600 11px system-ui,sans-serif'; g.textBaseline = 'middle';
-  for (const [s, name] of PLACES) if (s > d - VIEW.back && s < d + VIEW.ahead + 20) { to(s); g.fillStyle = INK.text; g.fillRect(p.u - 3, p.v - 3, 6, 6); const right = p.u < W / 2; g.textAlign = right ? 'left' : 'right'; g.lineWidth = 3; g.strokeStyle = '#0c1214'; g.strokeText(name, p.u + (right ? 9 : -9), p.v); g.fillText(name, p.u + (right ? 9 : -9), p.v); }
+  for (const [far, name] of PLACES) { const s = BACK.value ? FLIP - far : far; if (s > d - VIEW.back && s < d + VIEW.ahead + 20) { to(s); g.fillStyle = INK.text; g.fillRect(p.u - 3, p.v - 3, 6, 6); const right = p.u < W / 2; g.textAlign = right ? 'left' : 'right'; g.lineWidth = 3; g.strokeStyle = '#0c1214'; g.strokeText(name, p.u + (right ? 9 : -9), p.v); g.fillText(name, p.u + (right ? 9 : -9), p.v); } }
   follow(d);
   const far = her.d - d; if (!DAY && far > -VIEW.back && far < VIEW.ahead) { to(her.d); g.beginPath(); g.arc(p.u, p.v, 4.5, 0, 7); g.lineWidth = 2; if (her.live) { g.fillStyle = INK.her; g.fill(); } else { g.strokeStyle = INK.old; g.stroke(); } }
   g.fillStyle = INK.me; g.beginPath(); g.moveTo(ox, oy - 8); g.lineTo(ox + 6, oy + 6); g.lineTo(ox, oy + 3); g.lineTo(ox - 6, oy + 6); g.fill(); g.restore();
-  g.fillStyle = INK.text; g.textAlign = 'left'; g.fillText(`${NAVI.km}${(d * REAL).toFixed(1)}`, 8, H - 28);
+  g.fillStyle = INK.text; g.textAlign = 'left'; g.fillText(`${NAVI.km}${((BACK.value ? Math.max(0, Math.min(FLIP, FLIP - d)) : d) * REAL).toFixed(1)}`, 8, H - 28);
   if (!DAY) { g.fillStyle = her.live ? INK.her : INK.old; const off = Math.abs(far) * REAL; g.fillText(`${NAVI.friend} ${off < 1 ? Math.round(off * 100) * 10 + NAVI.m : off.toFixed(1) + NAVI.far}`, 8, H - 12); }
 }

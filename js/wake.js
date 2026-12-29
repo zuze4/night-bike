@@ -26,7 +26,7 @@ const SLEEVE = [[0.029, 0.022], [0.0345, 0.024], [0.036, 0.032], [0.0375, 0.045]
 
 // ---------- build ----------
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), mix = THREE.MathUtils.lerp;
-let man = null, mine = null, gloves = [], bikes = [];
+let man = null, mine = null, gloves = [], bikes = [], darks = [];
 export function buildWake() {
   man = buildCyclist(); scene.add(man.group); man.group.rotation.order = 'YXZ';
   mine = new THREE.Group(); gloves = GRIPS.map(g => { const { geometry, bones } = gloved(g), m = new THREE.Mesh(geometry, skeletonGlove(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 18, specular: 0x222222 }), bones)); mine.add(m); return m; });
@@ -35,7 +35,7 @@ export function buildWake() {
   sleeve.setAttribute('color', new THREE.Float32BufferAttribute(tone, 3)); sleeve.computeVertexNormals(); mine.add(new THREE.Mesh(sleeve, covered(standard(0.85, { side: THREE.DoubleSide }), 'cloth')));
   mine.traverse(o => { o.frustumCulled = false; }); mine.visible = false; scene.add(mine);
   const dark = shade();
-  bikes = BIKES.map(b => { const g = parked(b.frame); g.position.set(b.x, 0, b.z); g.rotation.set(0, b.turn, 0.11); g.visible = true; const s = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 2).rotateX(-Math.PI / 2), dark); s.position.set(b.x, 0.012, b.z); s.rotation.y = b.turn; s.renderOrder = 1; s.frustumCulled = false; scene.add(g, s); return g; });
+  bikes = BIKES.map(b => { const g = parked(b.frame); g.position.set(b.x, 0, b.z); g.rotation.set(0, b.turn, 0.11); g.visible = true; const s = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 2).rotateX(-Math.PI / 2), dark); s.position.set(b.x, 0.012, b.z); s.rotation.y = b.turn; s.renderOrder = 1; s.frustumCulled = false; scene.add(g, s); darks.push(s); return g; });
 }
 
 // ---------- the film ----------
@@ -67,7 +67,7 @@ export function filmWake(dt, t, hud) { // every frame, instead of the ride
   else if (s === 'let') { if (T > TIME.let) next('talk'); }
   else if (s === 'talk') { if (words(hud, WAKE.talk)) next('bikes'); }
   else if (s === 'bikes') { if (T > TIME.bikes || (tap && T > 1)) next('out'); }
-  else if (s === 'out') { lids = 1.6 * (1 - smooth(0, TIME.out, T)); hud.offer(''); hud.talk(''); if (T > TIME.out + 0.4 && !film.done) { film.done = true; hud.card(WAKE.card); hud.over(); } }
+  else if (s === 'out') { lids = 1.6 * (1 - smooth(0, TIME.out, T)); hud.offer(''); hud.talk(''); if (T > TIME.out + 0.4 && !film.done) { film.done = true; } }
   hud.lids(lids);
 
   // ----- him -----
@@ -104,5 +104,5 @@ function rider(k, t) { // where the rider's eyes are and what they look at. k: 0
   camera.rotateZ((1 - k) * (0.14 + 0.02 * Math.sin(t * 0.8)) + 0.09 * Math.sin(k * Math.PI)); camera.rotateX(0.004 * Math.sin(t * 1.3));
   narrow = camera.aspect < 1 ? 14 : 0; const fov = mix(mix(FOV.lie, FOV.talk + narrow, smooth(0.5, 1, k)), FOV.bikes + narrow, toBikes); if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
-export const cast = { get man() { return man; }, get mine() { return mine; }, get bikes() { return bikes; } }; // for the menu picture and for trying things out
+export const cast = { get man() { return man; }, get mine() { return mine; }, get bikes() { return bikes; }, get shades() { return darks; } }; // for the menu picture and for trying things out
 if (MORNING) place.dawn = true;

@@ -22,10 +22,11 @@ const LIGHT = { near: 4, far: 14, mist: [0.3, 5], wide: 4, out: 90 };  // how br
 const BODY = { hip: [0.088, 1.02, 0.17], thigh: 0.405, shin: 0.4, neck: [0, 1.51, -0.13] };
 const STAND = { lean: 0.13, drop: 0.03, side: 0.035, high: 0.185, z: 0.11, tip: 0.85 }, CRANK = { y: 0.33, z: 0.03, r: 0.168, side: 0.115 }, TYRE = 0.355, AXLES = [0.47, -0.6];
 const LOOK = { turn: 1.15, time: 1.9 };                        // how far the head turns, and for how long
-const SEAT = { other: [-1.15, 0, 0.7], woman: [-0.95, 0, 0], man: [-2.75, 2.6, 2.1] };    // where on the road each rides, how many metres further on, and how far apart their legs and swaying are in time
+const SEAT = { guide: [-1.15, 0, 0], other: [-1.15, 0, 0.7], woman: [-0.95, 0, 0], man: [-2.75, 2.6, 2.1] };    // where on the road each rides, how many metres further on, and how far apart their legs and swaying are in time
 const SKIN = 0x8a5f46, SHORTS = 0x17181a, GLOVE = 0x1a1a1b, METAL = 0x4a4d50, RUBBER = 0x121212, SOCK = 0x8d8d88;
-let OTHER = false, WOMAN, JERSEY, HAIR, SHELL, FRAME, THIN; // THIN: how thick the thigh and the lower leg are
-const dress = who => { OTHER = who === 'other'; WOMAN = who === 'woman'; [JERSEY, HAIR, SHELL, FRAME, THIN] = WOMAN ? [0x686a65, 0x17100d, 0x6b1a15, 0x3a4044, [0.92, 0.84]] : [0x4d5a5e, 0x0d0b0a, 0x7b7f7e, 0x55100c, [1, 1]]; if (OTHER) { JERSEY = 0x686a65; FRAME = 0x3a4044; } }; // a woman with long hair, a man with short hair
+let GUIDE = false, OTHER = false, WOMAN, JERSEY, HAIR, SHELL, FRAME, THIN; // THIN: how thick the thigh and the lower leg are
+const dress = who => { OTHER = who === 'other'; GUIDE = who === 'guide'; WOMAN = who === 'woman'; [JERSEY, HAIR, SHELL, FRAME, THIN] = WOMAN ? [0x686a65, 0x17100d, 0x6b1a15, 0x3a4044, [0.92, 0.84]] : [0x4d5a5e, 0x0d0b0a, 0x7b7f7e, 0x55100c, [1, 1]]; if (OTHER) { JERSEY = 0x686a65; FRAME = 0x3a4044; } if (GUIDE) [JERSEY, HAIR, SHELL, FRAME] = [KITS.blue, 0x0d0b0a, 0x17181a, 0x4d5046]; }; // a woman with long hair, a man with short hair
+const KITS = { blue: 0x25436c, white: 0xb6babc, sleeve: 0x18191c, tights: 0x141518 }; // the man of the morning, as in js/cyclist.js
 const DIM = 0.5;                                               // everything on the friend is this much darker than its own colour: the lamp is strong close by
 const SHINE = [1.5, 1.55, 1.5];                                // cloth strips that throw the lamp back
 
@@ -85,9 +86,10 @@ function torso() { // hips, back, shoulders, arms and hands on the bar
     add(JERSEY, [s * 0.05, 1.2, 0.1], [s * 0.078, 1.37, -0.03], 0.095, 0.1);
     add(JERSEY, [s * 0.075, 1.415, -0.075], [s * 0.168, 1.412, -0.115], 0.074, 0.066);
     add(JERSEY, [s * 0.178, 1.405, -0.12], [s * 0.232, 1.29, -0.185], 0.058, 0.051);
-    add(SKIN, [s * 0.232, 1.29, -0.185], [s * 0.262, 1.22, -0.225], 0.041, 0.037);
-    add(SKIN, [s * 0.262, 1.22, -0.225], [s * 0.27, 1.14, -0.34], 0.04, 0.034);
-    add(SKIN, [s * 0.27, 1.14, -0.34], [s * 0.272, 1.09, -0.405], 0.032, 0.025);
+    const arm = GUIDE ? KITS.sleeve : SKIN;
+    add(arm, [s * 0.232, 1.29, -0.185], [s * 0.262, 1.22, -0.225], 0.041, 0.037);
+    add(arm, [s * 0.262, 1.22, -0.225], [s * 0.27, 1.14, -0.34], 0.04, 0.034);
+    add(arm, [s * 0.27, 1.14, -0.34], [s * 0.272, 1.09, -0.405], 0.032, 0.025);
     const hand = OTHER && s > 0 ? SKIN : GLOVE;
     add(hand, [s * 0.272, 1.088, -0.41], [s * 0.274, 1.072, -0.45], 0.029, 0.034);
     add(hand, [s * 0.242, 1.062, -0.47], [s * 0.312, 1.062, -0.462], 0.026, 0.024);
@@ -97,7 +99,7 @@ function torso() { // hips, back, shoulders, arms and hands on the bar
   add(SKIN, [0, 1.48, -0.105], [0, 1.57, -0.155], WOMAN ? 0.045 : 0.054, WOMAN ? 0.043 : 0.052);
   for (const x of [-0.065, 0, 0.065]) add(JERSEY, [x, 1.125, 0.243], [x, 1.18, 0.205], 0.034, 0.03); // the pockets at the back
   return sculpt(p, [-0.36, 0.85, -0.52], [0.36, 1.66, 0.34], MOBILE ? 0.016 : 0.0125, 0.05,
-    (k, x, y, z) => k !== JERSEY ? k : Math.abs(y - 0.35 * z - 1.33) < 0.012 && Math.abs(x) < 0.15 || y > 1.2 && Math.abs(Math.abs(x) - (WOMAN ? 0.203 : 0.222)) < 0.007 && y < 1.32 ? SHINE : Math.abs(x) < 0.008 && y > 1.2 ? 0x2b3335 : JERSEY,
+    (k, x, y, z) => k !== JERSEY ? k : GUIDE ? (Math.abs(y - 1.235 + 0.25 * z) < 0.012 ? 0x111b2e : (x > 0) === (y + 0.25 * z > 1.235) ? KITS.white : KITS.blue) : Math.abs(y - 0.35 * z - 1.33) < 0.012 && Math.abs(x) < 0.15 || y > 1.2 && Math.abs(Math.abs(x) - (WOMAN ? 0.203 : 0.222)) < 0.007 && y < 1.32 ? SHINE : Math.abs(x) < 0.008 && y > 1.2 ? 0x2b3335 : JERSEY,
     (x, y, z) => 0.0045 * Math.sin(y * 58 + Math.sin(x * 19) * 2.2 + z * 22) * Math.sin(x * 15 - y * 9 + 1.3) + 0.0022 * Math.sin(y * 105 - z * 60 + x * 35));
 }
 function skull() { // from the top of the neck
@@ -197,9 +199,9 @@ function build(name) {
   const hat = new THREE.Mesh(helmet(), painted(0.35)); hat.material.side = THREE.DoubleSide; hat.position.set(0, 0.145, -0.03); hat.rotation.x = -0.06;
   head.add(new THREE.Mesh(skull(), painted(0.6))); if (!OTHER) head.add(hat); if (WOMAN) { head.scale.setScalar(0.95); body.add(longHair()); }
 
-  const thigh = mergeGeometries([limb(BODY.thigh, k => k < 0.76 ? [mixed(0.1, 0.073, k / 0.76) + 0.006 * smooth(0.6, 0.76, k), 0, k > 0.735 ? 0x2a2c2e : SHORTS, 0.0022] : [mixed(0.063, 0.053, (k - 0.76) / 0.24), 0, SKIN]), ball(0, -BODY.thigh, -0.006, 0.053, SKIN)]);
-  const shin = mergeGeometries([limb(BODY.shin, k => { const sock = k > 0.66; return [mixed(0.05, 0.032, smooth(0.1, 0.8, k)) + (sock ? 0.003 : 0) + 0.004 * bump(k, 0.98, 0.1), 0.032 * bump(k, 0.29, 0.2), sock ? (Math.abs(k - 0.72) < 0.02 ? 0x1c1c1c : SOCK) : SKIN]; }), ball(0, -BODY.shin, 0, 0.034, SOCK)]);
-  const shoe = mergeGeometries([ball(0, -0.045, 0.012, 0.042, RUBBER, 0.86, 1.05, 1.05), ball(0, -0.058, -0.075, 0.05, RUBBER, 0.92, 0.66, 1.6), ball(0, -0.028, -0.03, 0.038, RUBBER, 0.85, 0.8, 1.4), paint(new THREE.BoxGeometry(0.078, 0.014, 0.225).translate(0, -0.092, -0.055), METAL), paint(new THREE.BoxGeometry(0.03, 0.032, 0.008).translate(0, -0.045, 0.055), SHINE)]);
+  const LEG = GUIDE ? KITS.tights : SKIN, SHOE = GUIDE ? 0xc4c6c6 : RUBBER, thigh = mergeGeometries([limb(BODY.thigh, k => k < 0.76 ? [mixed(0.1, 0.073, k / 0.76) + 0.006 * smooth(0.6, 0.76, k), 0, k > 0.735 && !GUIDE ? 0x2a2c2e : SHORTS, 0.0022] : [mixed(0.063, 0.053, (k - 0.76) / 0.24), 0, LEG]), ball(0, -BODY.thigh, -0.006, 0.053, LEG)]);
+  const shin = mergeGeometries([limb(BODY.shin, k => { const sock = k > 0.66; return [mixed(0.05, 0.032, smooth(0.1, 0.8, k)) + (sock ? 0.003 : 0) + 0.004 * bump(k, 0.98, 0.1), 0.032 * bump(k, 0.29, 0.2), sock && !GUIDE ? (Math.abs(k - 0.72) < 0.02 ? 0x1c1c1c : SOCK) : LEG]; }), ball(0, -BODY.shin, 0, 0.034, GUIDE ? LEG : SOCK)]);
+  const shoe = mergeGeometries([ball(0, -0.045, 0.012, 0.042, SHOE, 0.86, 1.05, 1.05), ball(0, -0.058, -0.075, 0.05, SHOE, 0.92, 0.66, 1.6), ball(0, -0.028, -0.03, 0.038, SHOE, 0.85, 0.8, 1.4), paint(new THREE.BoxGeometry(0.078, 0.014, 0.225).translate(0, -0.092, -0.055), METAL), paint(new THREE.BoxGeometry(0.03, 0.032, 0.008).translate(0, -0.045, 0.055), SHINE)]);
   const pedal = mergeGeometries([paint(new THREE.BoxGeometry(0.095, 0.018, 0.085), RUBBER), paint(new THREE.BoxGeometry(0.06, 0.014, 0.004).translate(0, 0, 0.045), [1.7, 1.0, 0.3])]), skin = painted(0.62), leather = painted(0.5);
   thigh.scale(THIN[0], 1, THIN[0]); shin.scale(THIN[1], 1, THIN[1]); if (WOMAN) shoe.scale(0.92, 0.98, 0.93);
   for (const s of [-1, 1]) {
@@ -238,7 +240,7 @@ function moveFriend(friend, mark, dt, t, z, wanted, on, adrift, later) { // adri
   friend.z -= friend.speed * dt; friend.pedal += dt * friend.speed * 0.62 * smooth(0.2, 1.5, friend.speed);
   friend.rest += ((friend.speed < 0.7 ? 1 : 0) - friend.rest) * Math.min(1, dt * 4); // standing: the left foot is on the road
   const go = 1 - friend.rest, a = friend.pedal, sway = Math.sin(a) * go, d = -z, looks = FRIEND.looks[friend.name];
-  const way0 = clearLine(friend.z), want = way0 ? (way0.x - friend.seat[0]) * way0.k : 0; friend.dodge = (friend.dodge ?? 0) + (want - (friend.dodge ?? 0)) * Math.min(1, dt * 4);
+  const way0 = friend.name === 'guide' ? null : clearLine(friend.z), want = way0 ? (way0.x - friend.seat[0]) * way0.k : 0; friend.dodge = (friend.dodge ?? 0) + (want - (friend.dodge ?? 0)) * Math.min(1, dt * 4);
   f.position.set(friend.seat[0] + friend.dodge + 0.22 * Math.sin(t * 0.37) * go, 0, friend.z);
   const loose = Math.abs(adrift); if (loose) { const x = f.position.x += adrift * FLOAT.off + loose * FLOAT.roam[0] * Math.sin(t * 0.8); f.position.y = Math.max(0, hill(x, friend.z)); }
   friend.lamp.position.y = loose * (FLOAT.high + FLOAT.roam[1] * Math.sin(t * 1.3)); on *= 1 - 0.35 * loose * (0.5 + 0.5 * Math.sin(t * 2.1)); // the light hangs too high, and breathes
@@ -264,4 +266,12 @@ function moveFriend(friend, mark, dt, t, z, wanted, on, adrift, later) { // adri
   const far = smooth(9, 55, gap), burn = mixed(LIGHT.near, LIGHT.far, far) * on * (1 + loose * (FLOAT.burn - 1));
   friend.red.color.copy(RED).multiplyScalar(burn); friend.streak.color.copy(RED).multiplyScalar(burn * 0.5); friend.halo.material.uniforms.uOn.value = mixed(...LIGHT.mist, far) * on * (1 + loose * (FLOAT.burn - 1)) * (1 - 0.55 * clearing.value); friend.tail.scale.setScalar(mixed(1, LIGHT.wide, far));
   mark.set(f.position.x, real ? friend.z : 1e4, on * (1 - 0.6 * far));
+}
+
+// The man of the morning rides ahead on the way back (js/home.js).
+let guide = null;
+export function buildGuide() { guide = build('guide'); guide.group.userData.rides = true; guide.looked = -1; guide.group.traverse(o => { if (o.material?.isMeshStandardMaterial) o.material.color.setScalar(1); }); }
+export function moveGuide(dt, t, z, how) { // how: HOME.guide
+  if (!guide.group.visible || Math.abs(z - guide.z) > 60) { guide.group.visible = true; guide.z = z - how.near + 3; guide.speed = bike.speed; FRIEND.looks.guide = how.looks; while (guide.looked + 1 < how.looks.length && how.looks[guide.looked + 1] < -z) guide.looked++; }
+  moveFriend(guide, R.uFriends.value[0], dt, t, z, how.near + 5 * smooth(3, 11, bike.speed), 0.12, 0, false);
 }

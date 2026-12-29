@@ -16,7 +16,7 @@ const STRAIGHT = [110, 130];              // kept straight at the gate and befor
 const HEIGHTS = [[0, 0], [90, 0], [300, 7], [480, 0], [760, 12], [1000, 8], [1230, 22], [1390, 4], [1600, 31], [1760, 20], [1950, 34], [2250, 46], [2450, 40], [2750, 58], [3000, 52], [3250, 66], [3490, 72], [3660, 53], [3870, 80], [4050, 70], [4300, 88], [4550, 83], [4800, 98], [4890, 100], [9999, 100]];
 // Short crests and dips on top of that: [metres ridden, metres up (or down), metres to each side]. The road drops out of sight behind a crest, and so does whatever stands there.
 const ROLLS = [[395, 3.2, 34], [700, -3, 30], [905, 4, 34], [1095, -3.5, 30], [1185, 3.6, 28], [1500, -3.4, 30], [1850, 4.4, 34], [2100, -4, 32], [2180, 4.2, 30], [2360, -3.6, 30], [2560, 4, 32], [2830, -4.6, 34], [2915, 4.2, 30], [3120, -3.6, 30], [3330, 3.8, 32], [3560, -3.2, 28], [4000, 3.6, 34], [4170, -4.4, 32], [4245, 3.8, 28], [4470, -3.4, 30], [4640, 4, 32]];
-const BEFORE = 40, AFTER = 260, WIDE = 1024; // metres of straight road added at both ends; width of the table
+const BEFORE = 260, AFTER = 260, WIDE = 1024; // metres of straight road added at both ends; width of the table
 
 // ---------- the table: one entry a metre ----------
 const N = ROUTE_LEN + BEFORE + AFTER, turn = new Float32Array(N);
@@ -56,8 +56,9 @@ for (let i = 0, x = 0, z = BEFORE, h = 0; i < N; i++) {
 const shared = o => { o.clone = () => o; return o; }; // three.js copies uniforms for each material; these must stay one and the same
 const path = shared(new THREE.DataTexture(table, WIDE, rows, THREE.RGBAFormat, THREE.FloatType));
 path.needsUpdate = true;
-const eye = shared(new THREE.Vector4(0, 0, 0, 0)), rise = shared(new THREE.Vector2(0, 1)), beam = shared(new THREE.Vector3(0, -1, 1)), bulb = shared(new THREE.Vector4(0, 0, 0, 0)), man = shared(new THREE.Vector4(0, 0, 0, 0)), manWay = shared(new THREE.Vector4(1, 0, 0, 0));
-export const BEND = { uPath: { value: path }, uEye: { value: eye }, uRise: { value: rise }, uBeam: { value: beam }, uBulb: { value: bulb }, uMan: { value: man }, uManWay: { value: manWay } }; // uMan, uManWay: whose shadow falls at the end (js/stranger.js); uBeam: which way the bicycle's lamp points, seen from above, and how thick the fog is just now; uBulb: where the nearest standing lamp is drawn, and its strength; eye: x, z, heading, height; rise.y is -1 while the reflection is drawn
+const eye = shared(new THREE.Vector4(0, 0, 0, 0)), rise = shared(new THREE.Vector2(0, 1)), beam = shared(new THREE.Vector3(0, -1, 1)), bulb = shared(new THREE.Vector4(0, 0, 0, 0)), man = shared(new THREE.Vector4(0, 0, 0, 0)), manWay = shared(new THREE.Vector4(1, 0, 0, 0)), dawn = shared(new THREE.Vector4(0, 1, 0, 0)), dawnCol = shared(new THREE.Vector3(1, 0.62, 0.26));
+export const BEND = { uPath: { value: path }, uEye: { value: eye }, uRise: { value: rise }, uBeam: { value: beam }, uBulb: { value: bulb }, uMan: { value: man }, uManWay: { value: manWay }, uDawn: { value: dawn }, uDawnCol: { value: dawnCol } }; // uDawn: where the sun is and how golden the mist is before it (js/home.js)
+// uMan, uManWay: whose shadow falls at the end (js/stranger.js); uBeam: which way the bicycle's lamp points, seen from above, and how thick the fog is just now; uBulb: where the nearest standing lamp is drawn, and its strength; eye: x, z, heading, height; rise.y is -1 while the reflection is drawn
 export const BEND_GLSL = `
   uniform highp sampler2D uPath; uniform vec4 uEye; uniform vec2 uRise;
   float roadTurn;
@@ -112,4 +113,9 @@ export function bent(x, y, z, out) { // where a point in road space is drawn
   const dx = at.x + Math.cos(at.h) * x - eye.x, dz = at.z + Math.sin(at.h) * x - eye.y, c = Math.cos(eye.z), s = Math.sin(eye.z);
   return out.set(dx * c + dz * s, y + at.y - eye.w, dz * c - dx * s + rise.x);
 }
+export function turnRoad() { // the same road from its other end
+  const t = table.slice(), k = turn.slice(); for (let i = 0; i < N; i++) { const o = (N - 1 - i) * 4; table[i * 4] = t[o]; table[i * 4 + 1] = t[o + 1]; table[i * 4 + 2] = t[o + 2] + Math.PI; table[i * 4 + 3] = t[o + 3]; turn[i] = -k[N - 1 - i]; }
+  path.needsUpdate = true;
+}
+export const dipAt = z => { look(z + 70); let y = at.y; look(z - 70); y += at.y; look(z - 12); return y / 2 - at.y; }; // how many metres the road just ahead lies below the road around it
 export const END_HEADING = table[(N - 1) * 4 + 2];

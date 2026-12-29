@@ -3,7 +3,7 @@
 import { ROAD_HALF, EASY, smooth, rand } from './config.js';
 import { body } from './core.js';
 import { bike, input, stagger, settle, worsen, leaning, gloves } from './bike.js';
-import { play, footfall } from './sound.js';
+import { play, place, leavesStill } from './sound.js';
 import { mood } from './dread.js';
 
 // ---------- config ----------
@@ -19,7 +19,7 @@ let left = 0, side = 1, pressed = false, outside = 0, wait = 0, home = 0, met = 
 const after = { way: 0, force: 0, time: 0, wait: 0 }; // the next jolt, when one follows close on another
 export const steersHome = () => home !== 0; // the rider is bringing it back to the road by themself
 export const isDown = () => balance.state === 'fall' || balance.state === 'lie' || balance.state === 'rise';
-const enter = s => { balance.state = s; balance.t = 0; };
+const enter = s => { balance.state = s; balance.t = 0; place.down = isDown(); };
 const press = () => { if (balance.state === 'wobble') pressed = true; };
 addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) press(); });
 
@@ -55,13 +55,13 @@ export function updateBalance(dt, x, hud, over) { // every frame, before the rid
   if (b.state === 'up' && home) { if (Math.abs(x) < ROAD_HALF - 0.4) home = 0; else push = -home * VERGE.back; } // the rider steers back to the road
   if (b.state === 'fall') {
     bike.speed *= Math.exp(-DOWN.drag * dt);
-    if (b.t >= DOWN.fall) { enter('lie'); play('knock', 0.35, side * 0.2, 0.42, 0.12); play('rustle', 0.45, side * 0.3, 0.75, 0.1); play('click', 0.4, 0, 0.6, 0.1, 0.12); }
+    if (b.t >= DOWN.fall) { enter('lie'); play('knock', 0.35, side * 0.2, 0.42, 0.12); leavesStill(); }
   } else if (b.state === 'lie') {
     bike.speed *= Math.exp(-DOWN.drag * 2 * dt); mood.fear = 1;
-    if (b.t >= DOWN.lie) { bike.speed = 0; enter('rise'); footfall(0.22, side * 0.3, rand(0.7, 0.8)); }
+    if (b.t >= DOWN.lie) { bike.speed = 0; enter('rise'); }
   } else if (b.state === 'rise') {
     if (home) { if (Math.abs(x) > ROAD_HALF - 1.2) push = -home * VERGE.back; }
-    if (b.t >= DOWN.rise) { home = 0; wait = VERGE.rest; enter('up'); footfall(0.18, -side * 0.2, 0.8); play('click', 0.2); }
+    if (b.t >= DOWN.rise) { home = 0; wait = VERGE.rest; enter('up'); }
   }
   return push;
 }

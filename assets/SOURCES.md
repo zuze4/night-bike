@@ -23,7 +23,7 @@ Everything else is CC0 (public domain): free to use, change and sell, no credit 
 - "Cow - Moo (distant)" by JarredGibb, https://freesound.org/s/233145/
 - "Tiger Roar" by lauramellis, https://freesound.org/s/263115/
 
-`steps.mp3`: single footfalls cut from "Running on dry path with leaves" by Alex_hears_things, https://freesound.org/s/636842/ (CC0). Made mono and evened out.
+`steps.mp3`: twenty single steps and three longer stretches cut from a file the owner of the game supplied, sspsurvival-steps-on-dry-leaves-8000.mp3. Made mono, low rumble removed and evened out. The file name is that of a pixabay.com download (Pixabay Content License, not CC0); not checked on the site.
 
 `concrete.mp3`: twelve single steps cut from "concrete_11a_sneakers_walk.wav" by sturmankin, https://freesound.org/s/272259/ (CC0). Made mono and evened out.
 

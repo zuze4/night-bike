@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MOBILE, MAX_SPEED, ROAD_HALF, START_Z, GOAL_Z, GATE_Z, SEEN, GLSL, rand, hill, smooth, DAY, SLAB_AT } from './config.js';
+import { MOBILE, MAX_SPEED, ROAD_HALF, START_Z, GOAL_Z, GATE_Z, SEEN, GLSL, rand, hill, smooth, DAY, SLAB_AT, BACK, HAZE } from './config.js';
 import { scene, camera, body, renderer, composer, quality, hemi, sun, U, dummy, strip, showNear } from './core.js';
 import { MIST, thin, halo, mood, updateDread, GAZE, gazeTree } from './dread.js';
 import { GAZES, FIGURES } from './story.js';
@@ -49,10 +49,10 @@ const LAMP_GLSL = `
 
 // ---------- wet asphalt ----------
 export function wetGround(s) {
-  Object.assign(s.uniforms, R, { tTar: { value: tex.asphalt }, tTarN: { value: tex.asphalt_n }, tLitter: { value: tex.litter }, tLitterN: { value: tex.litter_n } });
+  Object.assign(s.uniforms, R, { uBack: BACK,  tTar: { value: tex.asphalt }, tTarN: { value: tex.asphalt_n }, tLitter: { value: tex.litter }, tLitterN: { value: tex.litter_n } });
   s.vertexShader = 'varying vec3 vW, vB; varying vec4 vMir; uniform mat4 uMirrorM;\n' + GLSL + s.vertexShader
-    .replace('#include <beginnormal_vertex>', `vec3 gp = (modelMatrix * vec4(position, 1.0)).xyz; gp.y = hill(gp.xz);
-      vec3 objectNormal = normalize(vec3(hill(gp.xz - vec2(0.5, 0.0)) - hill(gp.xz + vec2(0.5, 0.0)), 1.0, hill(gp.xz - vec2(0.0, 0.5)) - hill(gp.xz + vec2(0.0, 0.5))));`)
+    .replace('#include <beginnormal_vertex>', `vec3 gp = (modelMatrix * vec4(position, 1.0)).xyz; gp.y = hill(onMap(gp.xz));
+      vec3 objectNormal = normalize(vec3(hill(onMap(gp.xz - vec2(0.5, 0.0))) - hill(onMap(gp.xz + vec2(0.5, 0.0))), 1.0, hill(onMap(gp.xz - vec2(0.0, 0.5))) - hill(onMap(gp.xz + vec2(0.0, 0.5)))));`)
     .replace('#include <begin_vertex>', 'vec3 transformed = gp - modelMatrix[3].xyz; vW = gp;')
     .replace('#include <project_vertex>', '#include <project_vertex>\nvB = bentPos; vMir = uMirrorM * vec4(bentPos.x, 2.0 * gp.y - bentPos.y, bentPos.z, 1.0);'); // vW: in road space, vB: where it is drawn
   s.fragmentShader = `varying vec3 vW, vB; varying vec4 vMir; uniform sampler2D uMirror; uniform vec3 uFriends[2]; uniform vec3 uStreet; uniform float uStreetOn; uniform sampler2D tTar, tTarN, tLitter, tLitterN;
@@ -60,7 +60,7 @@ export function wetGround(s) {
   vec3 friendLight(vec2 p){ vec3 s = vec3(0.0); for (int i = 0; i < 2; i++) { vec2 f = p - uFriends[i].xy; float a = (f.y + 6.5) / 3.2, b = f.x / (0.9 + 0.12 * abs(f.y)), c = f.y - 0.9; s += vec3(1.0, 0.95, 0.86) * 0.8 * exp(-a * a - b * b) * step(f.y, 0.0) + vec3(1.0, 0.05, 0.03) * 0.55 * uFriends[i].z * exp(-(f.x * f.x + c * c) / 1.6); } return s; } // their lamps ahead of them, and red under the tail lights
 ` + GLSL + LAMP_GLSL + s.fragmentShader
     .replace('#include <color_fragment>', `
-      vec2 p = vW.xz;
+      vec2 p = onMap(vW.xz);
       float side = p.x, d = abs(side), far = distance(cameraPosition, vW), near = 1.0 - smoothstep(12.0, 55.0, far);
       float n1 = gnoise(p * 0.7), n3 = gnoise(p * 9.0), n4 = mix(0.5, gnoise(p * 47.0), 1.0 - smoothstep(4.0, 18.0, far));
       float edge = ROAD_HALF + 0.12 + (n1 - 0.5) * 0.35, road = 1.0 - smoothstep(edge - 0.06, edge + 0.12, d);
@@ -98,10 +98,10 @@ export function wetGround(s) {
       line *= road;
       bump = mix(mudN, bump, road);
       vec3 toLamp = normalize(uLampPos - vB + vec3(0.0, 1.2, 0.0)), Nw = normalize(vec3(bump.x, bump.z * 0.7, -bump.y)); // rough ground seen at a low angle catches the light on its facing sides
-      float facet = clamp(0.35 + 1.5 * dot(Nw, toLamp), 0.0, 2.2) * 0.8;      diffuseColor.rgb = mix(mud, mix(tar, paint, line), road) * (1.0 - 0.75 * underFriends(p)); // shade under the friends`)
+      float facet = clamp(0.35 + 1.5 * dot(Nw, toLamp), 0.0, 2.2) * 0.8;      diffuseColor.rgb = mix(mud, mix(tar, paint, line), road) * (1.0 - 0.75 * underFriends(vW.xz)); // shade under the friends`)
     .replace('#include <emissivemap_fragment>', `
       vec3 beam = vec3(1.0, 0.95, 0.86) * lamp(vB) * 3.6 * facet;
-      beam += friendLight(p);
+      beam += friendLight(vW.xz) * min(1.0, uPow * 1.05);
       beam += vec3(1.0, 0.68, 0.34) * 1.8 * uStreetOn / (1.0 + pow(distance(p, uStreet.xz) / 5.5, 3.5));
       totalEmissiveRadiance += diffuseColor.rgb * beam * (1.0 + line * road * 0.9);
       totalEmissiveRadiance += vec3(1.0, 0.96, 0.88) * lamp(vB) * pow(max(0.0, dot(Nw, normalize(toLamp + normalize(cameraPosition - vB)))), 24.0) * 0.10 * near; // glints on wet stones and leaves
@@ -148,10 +148,11 @@ export function drawMirror() { // call after everything has moved, before the ma
 }
 
 // ---------- blur by speed, then the sharp bicycle on top ----------
+export const rich = { value: DAY ? DAY.colour : 0.66 }; // how much of the colour is kept
 const blur = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uAmount: { value: 0 }, uAspect: { value: 1 }, uFear: { value: 0 }, uTime: U.uTime },
+  uniforms: { tDiffuse: { value: null }, uRich: rich, uAmount: { value: 0 }, uAspect: { value: 1 }, uFear: { value: 0 }, uTime: U.uTime },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uAmount, uAspect, uFear, uTime; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uRich, uAmount, uAspect, uFear, uTime; varying vec2 vUv;
     float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     void main(){
       vec2 v = vUv - vec2(0.5, 0.52); float r = length(v * vec2(min(uAspect, 1.6), 1.0)), j = h2(gl_FragCoord.xy + fract(uTime) * 61.0);
@@ -161,7 +162,7 @@ const blur = new ShaderPass({
       c *= 1.0 - ${(DAY ? DAY.edges : 0.74).toFixed(2)} * smoothstep(0.29, 0.93, r);
       c *= pow((1.0 - ${SHADE[0].toFixed(2)} * clamp((vUv.y - 0.68) / 0.32, 0.0, 1.0)) * (1.0 - ${SHADE[1].toFixed(2)} * clamp((0.48 - vUv.y) / 0.48, 0.0, 1.0)), 2.2); // night from above and below
       float g = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(g), c, max(${(DAY ? DAY.colour : 0.66).toFixed(2)} - 0.25 * uFear, smoothstep(0.02, 0.4, c.r - max(c.g, c.b)) )) * mix(vec3(0.88, 1.02, 1.02), vec3(1.02, 1.0, 0.94), smoothstep(0.0, 0.3, g)); // drained of colour, except red
+      c = mix(vec3(g), c, max(uRich - 0.25 * uFear, smoothstep(0.02, 0.4, c.r - max(c.g, c.b)) )) * mix(vec3(0.88, 1.02, 1.02), vec3(1.02, 1.0, 0.94), smoothstep(0.0, 0.3, g)); // drained of colour, except red
       gl_FragColor = vec4(c * (1.0 + ${(DAY ? DAY.grain : 0.16).toFixed(2)} * (j - 0.5)) + 0.0006 * (j - 0.5), 1.0); // fine grain hides steps in the dark
     }`,
 });
@@ -194,7 +195,7 @@ spill.position.set(0, 0.5, -0.8);
 body.add(spill); if (DAY) spill.intensity = 0;
 export const street = new THREE.PointLight(0xffa850, 90, 34, 1.5), STREET = new THREE.Color(0xffa850);
 export const chaser = { on: 0, x: 0, y: 1.1, z: 0, color: new THREE.Color(0xffa31a) }; // the lamp of what comes from behind (js/behind.js): no road lamp stands near there, so it borrows that light
-scene.add(street);
+scene.add(street); street.userData.rides = true;
 const rim = new THREE.DirectionalLight(0xffecd6, 1.5); // a little lamplight on the hands and bars
 rim.layers.set(COCKPIT);
 rim.position.set(0.15, 0.9, -0.75);
@@ -218,7 +219,7 @@ cockpit.traverse(o => { // the bicycle in real finishes: black alloy, red lacque
 // place(i) gives [metres from the road centre, 0-1 along the patch, turn, size]; body: GLSL that may move `transformed` and `root`
 // In front of the yellow eyes the random growth stays low and no random tree stands, or they could be hidden all the way; the tree meant to hide them is planted below.
 const GAZED = `float gazed(float x, float z){ float k = 0.0; ${GAZES.map(([at, side]) => `k = max(k, step(0.0, x * ${side.toFixed(1)}) * step(abs(x), ${(GAZE.off + 1.5).toFixed(1)}) * step(${(-at - 1.5).toFixed(1)}, z) * step(z, ${(-at + 17).toFixed(1)}));`).join(' ')} ${FIGURES.map(([at]) => `k = max(k, step(abs(x), 10.8) * step(${(-at - 14).toFixed(1)}, z) * step(z, ${(-at + 10).toFixed(1)}));`).join(' ')} return k; }\n`; // no tree in front of the yellow eyes, nor where the ghost may stand
-function wrapped(geo, count, patch, ahead, mat, place, tint, body = '', facing = 0.6, fades = false) { // facing: how far surfaces lean towards the lamp, as leaves let light through
+export function wrapped(geo, count, patch, ahead, mat, place, tint, body = '', facing = 0.6, fades = false) { // facing: how far surfaces lean towards the lamp, as leaves let light through
   const g = new THREE.InstancedBufferGeometry().copy(geo), a = new Float32Array(count * 4), c = new Float32Array(count * 3), col = new THREE.Color();
   for (let i = 0; i < count; i++) { a.set(place(i), i * 4); col.setHex(tint(i)).toArray(c, i * 3); }
   let some = 0; for (let i = 0; i < count; i++) if (Math.abs(a[i * 4]) < SEEN.side) { a.copyWithin(some * 4, i * 4, i * 4 + 4); c.copyWithin(some * 3, i * 3, i * 3 + 3); some++; }
@@ -226,14 +227,14 @@ function wrapped(geo, count, patch, ahead, mat, place, tint, body = '', facing =
   g.setAttribute('aPlace', spot); g.setAttribute('aTint', tone); strip(g, spot, tone, patch, 0, Math.min(SEEN.ahead, ahead));
   geo.computeBoundingBox(); const low = geo.boundingBox.max.y < 9; // not the tall trees
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: U.uTime, uEyeZ: R.uEyeZ });
+    Object.assign(s.uniforms, { uTime: U.uTime, uEyeZ: R.uEyeZ, uBack: BACK });
     s.vertexShader = 'uniform float uTime, uEyeZ; attribute vec4 aPlace; attribute vec3 aTint; varying vec3 vTint;\n' + GLSL + GAZED + s.vertexShader
       .replace('#include <beginnormal_vertex>', `float ca = cos(aPlace.z), sa = sin(aPlace.z); mat3 turn = mat3(ca, 0.0, -sa, 0.0, 1.0, 0.0, sa, 0.0, ca); vec3 objectNormal = turn * normal; vTint = aTint;`)
       .replace('#include <begin_vertex>', `
         float z0 = uEyeZ - ${ahead.toFixed(1)}, zz = z0 + mod(aPlace.y * ${patch.toFixed(1)} - z0, ${patch.toFixed(1)});
-        vec3 root = vec3(aPlace.x, 0.0, zz); root.y = hill(root.xz);
-        float clear = (1.0 - shrined(aPlace.x, zz)) * (1.0 - opened(aPlace.x, zz) * step(5.0, abs(aPlace.x))) * (1.0 - yard(aPlace.x, zz) * step(5.8, abs(aPlace.x)));
-        clear *= 1.0 - ${low ? '0.7' : '1.0'} * gazed(aPlace.x, zz);
+        vec3 root = vec3(aPlace.x, 0.0, zz); vec2 here = onMap(root.xz); root.y = hill(here);
+        float clear = (1.0 - shrined(here.x, here.y)) * (1.0 - opened(here.x, here.y) * step(5.0, abs(aPlace.x))) * (1.0 - yard(here.x, here.y) * step(5.8, abs(aPlace.x)));
+        clear *= 1.0 - ${low ? '0.7' : '1.0'} * gazed(here.x, here.y);
         clear *= smoothstep(${SEEN.ahead.toFixed(1)}, ${(SEEN.ahead - 5).toFixed(1)}, uEyeZ - zz); // nor what the dark hides anyway
         vec3 transformed = turn * position * aPlace.w * clear * step(zz, uEyeZ + 9.0); // nothing far behind the rider
         ${fades ? `transformed *= smoothstep(0.0, 7.0, zz - z0);` : patch === PATCH ? `transformed *= mix(${GROW[0].toFixed(2)}, 1.0, smoothstep(0.0, ${GROW[1].toFixed(1)}, zz - z0));` : `transformed *= smoothstep(0.0, 16.0, zz - z0);`}
@@ -243,10 +244,11 @@ function wrapped(geo, count, patch, ahead, mat, place, tint, body = '', facing =
     s.fragmentShader = 'varying vec3 vTint;\n' + s.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal * 0.75 + vec3(0.0, 0.0, ' + facing.toFixed(2) + '));');
+    if (DAY && facing > 0) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.5, 1.65, 0.7) * uDawn.w * (0.45 + 2.4 * pow(max(dot(normalize(vFogV) * mat3(viewMatrix), uDawn.xyz), 0.0), 2.0));'); // on the way back the sun shines through the leaves
   };
   mat.customProgramCacheKey = () => body + patch + facing + fades + low;
   const m = new THREE.Mesh(g, mat);
-  m.frustumCulled = false;
+  m.frustumCulled = false; m.userData.rides = true;
   scene.add(m);
   return m;
 }
@@ -313,7 +315,7 @@ function reflective(map, color, power) {
   return new THREE.ShaderMaterial({
     uniforms: { ...BEND, uMap: { value: map }, uColor: { value: new THREE.Color(color) }, uPower: { value: power }, uLampPos: R.uLampPos, uLampDir: R.uLampDir, uPow: R.uPow, uFog: { value: scene.fog.color } },
     vertexShader: BEND_GLSL + `varying vec2 vUv; varying vec3 vW, vV, vB;
-      void main(){ vUv = uv; vec4 w = instanceMatrix * vec4(position, 1.0); vW = w.xyz; vB = roadBend(vW); vV = (viewMatrix * vec4(vB, 1.0)).xyz; gl_Position = projectionMatrix * vec4(vV, 1.0); }`,
+      void main(){ vUv = uv; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vB = roadBend(vW); vV = (viewMatrix * vec4(vB, 1.0)).xyz; gl_Position = projectionMatrix * vec4(vV, 1.0); }`,
     fragmentShader: `uniform sampler2D uMap; uniform vec3 uColor, uFog; uniform float uPower; ` + LAMP_GLSL.trim() + MIST + ` varying vec2 vUv; varying vec3 vW, vV, vB;
       void main(){ vec2 v = vB.xz - uLampPos.xz; float r = length(v), c = dot(v / (r + 0.001), uLampDir);
         float back = uPow * uPower * smoothstep(0.78, 0.97, c) / (1.0 + pow(r / 45.0, 3.0));
@@ -339,10 +341,14 @@ const addAll = (geo, mat, list, put) => { const m = new THREE.InstancedMesh(geo,
   const yellow = reflective(arrow, 0xffffff, 3.2), place = (m, i, z) => at(m, i, z, out(z) + Math.sign(out(z)) * 0.75, 0);
   addAll(board, yellow, signs.filter(z => turnAt(z) > 0), place);
   addAll(mirrored, yellow, signs.filter(z => turnAt(z) < 0), place);
+  if (DAY) { // the same for whoever comes down: the turns are the other way round
+    addAll(new THREE.PlaneGeometry(0.1, 0.18).translate(0, 0.78, 0.064), reflective(plain, 0xf4f8ff, 16), posts, (m, i, [z, s]) => at(m, i, z, s * off, 0, Math.PI));
+    const down = (m, i, z) => at(m, i, z, out(z) + Math.sign(out(z)) * 0.75, 0, Math.PI); addAll(mirrored, yellow, signs.filter(z => turnAt(z) > 0), down); addAll(board, yellow, signs.filter(z => turnAt(z) < 0), down);
+  }
   addAll(new THREE.BoxGeometry(0.07, 1.9, 0.05).translate(0, 0.95, 0), steel, signs, place);
 }
 export const bulbs = thin(new THREE.MeshBasicMaterial()), BULB = new THREE.Color(9, 5.2, 2.1), streetHalo = halo([0.3, 0.18, 0.075], 8);
-scene.add(streetHalo);
+scene.add(streetHalo); streetHalo.userData.rides = true;
 const lamps = []; // a few old street lamps, each a warm pool on the wet road
 for (let z = -95; z > GOAL_Z + 200; z -= LAMP_GAP) lamps.push(new THREE.Vector3((ROAD_HALF + 1.5) * (lamps.length % 2 ? 1 : -1), 5.3, z));
 {
@@ -383,6 +389,6 @@ export function update(dt, t, z) {
   street.color.copy(STREET); street.distance = 34; rim.color.set(0xffecd6); rim.intensity = 1.5;
   if (chaser.on > 0) { const k = chaser.on; bent(chaser.x, chaser.y, chaser.z, street.position); street.color.copy(chaser.color); street.distance = 70; street.intensity = 150 * k; BEND.uBulb.value.set(street.position.x, street.position.y, street.position.z, 1.1 * k); rim.color.lerp(chaser.color, Math.min(1, k * 1.4)); rim.intensity = 1.5 + 5 * k; }
   const sp = bike.speed / MAX_SPEED;
-  blur.uniforms.uAmount.value = BLUR * sp * sp * (0.6 + 0.4 * sp) * smooth(GOAL_Z + 45, GOAL_Z + 85, z) * (1 - 0.9 * place.glance); // none at the viewpoint: it would draw out the lit poles there into walls; and little while the rider looks at the shrine, so that its name can be read
+  blur.uniforms.uAmount.value = BLUR * sp * sp * (0.6 + 0.4 * sp) * smooth(GOAL_Z + 45, GOAL_Z + 85, z) * (1 - 0.9 * place.glance) * (BACK.value ? HAZE.blur : 1); // none at the viewpoint: it would draw out the lit poles there into walls; and little while the rider looks at the shrine, so that its name can be read
   blur.uniforms.uAspect.value = camera.aspect;
 }

@@ -1,9 +1,9 @@
-// Every sound is computed in code when the page loads, except the breathing, a real, frightened man (assets/breath.mp3), the animals (assets/animals.mp3, elephant.mp3, wolf.mp3 and crow.mp3), the running steps (assets/steps.mp3), the steps on the paving (assets/concrete.mp3) what is on the radios (assets/radio.mp3), the falling tree (assets/tree.mp3), the tyres (assets/tyre.mp3), the bicycle hitting the road (assets/crash.mp3), the rider's cry as it goes (assets/yell.mp3) and the scream (assets/scream.mp3).
+// Every sound is computed in code when the page loads, except the breathing, a real, frightened man (assets/breath.mp3), the animals (assets/animals.mp3, elephant.mp3, wolf.mp3, crow.mp3 and hornbill.mp3), the birds of the morning (assets/birds.mp3), the running steps (assets/steps.mp3), the steps on the paving (assets/concrete.mp3) what is on the radios (assets/radio.mp3), the falling tree (assets/tree.mp3), the tyres (assets/tyre.mp3), the bicycle hitting the road (assets/crash.mp3), the rider's cry as it goes (assets/yell.mp3) and the scream (assets/scream.mp3).
 // js/dread.js says in `place` how afraid the rider is; updateSound() turns that and the bicycle into sound.
-import { MOBILE, MAX_SPEED, rand, smooth } from './config.js';
+import { DAY, MOBILE, MAX_SPEED, rand, smooth } from './config.js';
 import { bike } from './bike.js';
 import { getFile } from './load.js';
-import { FOREST, DAWN, CALLS, CALMS } from './story.js';
+import { FOREST, DAWN, HOME, CALLS, CALMS } from './story.js';
 
 // ---------- config ----------
 const RATE = 32000;                      // samples per second for the computed sounds
@@ -24,8 +24,10 @@ const WILD = {
   tiger: { gain: 0.6, dull: 3600, calls: 1, clips: [[28.55, 1.9]] },
   crow: { file: 'crow', gain: 0.27, dull: 4200, calls: 1, clips: [[0, 2.45], [7, 3.4], [2.8, 1.6], [10.8, 2.3], [4.8, 1.8]] },
   wolf: { file: 'wolf', gain: 0.34, dull: 2200, calls: 1, clips: [[0, 6.8]] },
+  hornbill: { file: 'hornbill', gain: 0.2, dull: 2600, calls: 1, clips: [[1.1, 11.3], [13.4, 9.2]] },
   elephant: { file: 'elephant', gain: 0.3, dull: 2400, calls: 1, clips: [[0.2, 2.1], [2.8, 5.1], [8.4, 1.7]] },
 };
+const BIRDS = { loud: 0.13, least: 0.45, slow: 0.13, slower: 0.047, over: 0.34, clip: [13.4, 9.2] }; // the birds of the morning on the way back: how loud; they swell and sink, how far and how fast (radians a second); a pair of hornbills flying over: how loud, and which part of assets/hornbill.mp3
 const GUST = { least: 0.06, slow: 0.2, slower: 0.077 }; // the wind comes in gusts and dies in between: how much is left then, and how fast it comes and goes, in radians a second
 const HUSH = 5; // seconds the insects and animals keep still after the ghost has been seen: the only sign that she was there
 
@@ -36,6 +38,7 @@ const BREATH = { gain: 0.5, scared: 0.45, fresh: [0.7, 4.5] }; // fresh: km of t
 
 const STEPS = { count: 20, first: 0.2, every: 0.52, len: 0.32, pace: 3.4, far: 0.07, close: 0.6, caught: 0.6 }; // assets/steps.mp3: how many steps, where the first lies, and from one to the next, in seconds. Then: running steps a second, their loudness far off and right behind, and how far the head must turn (radians) to make them stop
 
+const RUSTLE = [[10.8, 3], [14, 3], [17.2, 3]]; // the same file: somebody wading through dry leaves, [start, length] in seconds; heard wherever 'rustle' is played (the computed one only if the file is missing)
 const SCURRY = { burst: 0.95, twig: 0.4, paws: 0.16, away: 0.5 }; // the squirrel: loudness as it bursts out of the leaves, of the twig it breaks, of its paws on the road, and as it dives in on the other side
 
 export const place = {
@@ -45,6 +48,8 @@ export const place = {
   shrine: 0,                             // 0 to 1: how near the music at the shrine is
   look: 0,                               // how far the head is turned, in radians; right is positive
   dawn: false,                           // the morning at the viewpoint: DAWN in js/story.js is heard
+  birds: 0,                              // 0 to 1: the birds of the morning, on the way back; then HOME.sound in js/story.js is heard instead of DAWN
+  down: false,                           // the bicycle lies on the road: its wheel is not heard
   held: false,                           // the rider holds their breath
   hum: 0,                                // 0 to 1: the old lamp in the car park
   owl: { hush: 0, low: 0 },              // the scene with the owl: how far the forest has gone quiet, and the deep rumble (0 to 1)
@@ -224,11 +229,15 @@ function startLoops() {
 }
 export function play(name, gain, pan = 0, rate = 1, echo = 0, later = 0) {
   if (!ctx || !ready || !on || ctx.state !== 'running') return;
-  const s = new AudioBufferSourceNode(ctx, { buffer: bank[name], playbackRate: rate }), g = new GainNode(ctx, { gain }), p = new StereoPannerNode(ctx, { pan: Math.max(-1, Math.min(1, pan)) });
+  const real = name === 'rustle' && feet, s = new AudioBufferSourceNode(ctx, { buffer: real ? feet : bank[name], playbackRate: rate }), g = new GainNode(ctx, { gain }), p = new StereoPannerNode(ctx, { pan: Math.max(-1, Math.min(1, pan)) });
   s.connect(g).connect(p).connect(out);
   if (echo) p.connect(new GainNode(ctx, { gain: echo })).connect(wet);
-  s.start(ctx.currentTime + later);
+  if (real) { waded = (waded + 1 + Math.floor(Math.random() * (RUSTLE.length - 1))) % RUSTLE.length; s.start(ctx.currentTime + later, ...RUSTLE[waded]); } else s.start(ctx.currentTime + later);
+  if (name === 'rustle') { leaves.add(g.gain); s.onended = () => leaves.delete(g.gain); }
 }
+let waded = 0;
+const leaves = new Set(); // the rustling that can be heard now
+export function leavesStill() { for (const g of leaves) g.setTargetAtTime(0, ctx.currentTime, 0.2); } // the rider lies on the road: it must not go on while they get up
 
 let lungs = null; // the recording, once it has loaded
 const even = new Map(); // how much louder or softer each breath must be played to match the others
@@ -274,7 +283,7 @@ const feetIn = (async () => {
 })();
 const zooIn = (async () => {
   try { zoo = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await getFile('animals.mp3')); } catch (e) { console.warn('no animal sounds', e); }
-  for (const k of ['elephant', 'wolf', 'crow']) try { more[k] = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await getFile(k + '.mp3')); } catch (e) { console.warn('no sound of', k, e); }
+  for (const k of ['elephant', 'wolf', 'crow', ...(DAY ? ['hornbill', 'birds'] : [])]) try { more[k] = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await getFile(k + '.mp3')); } catch (e) { console.warn('no sound of', k, e); }
 })();
 const cryIn = (async () => {
   try { cry = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await getFile('scream.mp3')); } catch (e) { console.warn('no scream', e); }
@@ -286,12 +295,12 @@ let blown = 0; // seconds of wind so far
 let still = 0; // 0 to 1: how far the wind has died
 let zone = null, called = '', first = [], booked = -1; const mix = { wind: 1, insects: 0, wood: 0, low: 0 }, turn = {};
 function listen(dt) { // which part of the road this is, and the forest changing slowly from one to the next
-  let now = FOREST[0]; if (place.dawn) now = DAWN; else for (const f of FOREST) if (place.along * 30 >= f.km) now = f;
+  let now = FOREST[0]; if (place.dawn) now = place.birds ? HOME.sound : DAWN; else for (const f of FOREST) if (place.along * 30 >= f.km) now = f;
   if (now !== zone) { zone = now; first = [...now.first]; wait.wild = rand(3, 6); }
   if (booked < 0) { booked = 0; while (booked < CALLS.length && place.along * 30 > CALLS[booked][0] + 0.1) booked++; }
   if (!place.dawn && booked < CALLS.length && place.along * 30 >= CALLS[booked][0] && place.hush <= 0) { voice(CALLS[booked++][1]); wait.wild = Math.max(wait.wild, 8); } // the others let it finish
   const k = Math.min(1, dt / 3); for (const m in mix) mix[m] += (now[m] - mix[m]) * k;
-  const km = place.along * 30; let calm = 0; for (const c of CALMS) if (km >= c[0] && km < c[1]) calm = 1;
+  const km = place.along * 30; let calm = 0; if (!place.birds) for (const c of CALMS) if (km >= c[0] && km < c[1]) calm = 1;
   calm = Math.max(calm, place.owl.hush);
   still += (calm - still) * Math.min(1, dt / (calm ? 0.9 : 2.2)); // it drops quickly and comes back slowly
   place.hush = Math.max(0, place.hush - dt);
@@ -362,6 +371,23 @@ function onAir() {
   hush(); box.src = new AudioBufferSourceNode(ctx, { buffer: tape, playbackRate }); if (r.sound !== 'music') { box.voice.gain.cancelScheduledValues(0); box.voice.gain.value = RADIO.laugh; box.murk.frequency.cancelScheduledValues(0); box.murk.frequency.value = 6000; } box.src.connect(box.murk); box.src.start(r.sound === 'music' ? now + 0.5 : 0, from, len);
   box.until = now + len / playbackRate; box.next = box.until + (r.sound === 'music' ? 0.6 : rand(RADIO.again[0], RADIO.again[1]));
 }
+let flock = null;
+function birdsong() { // the morning wakes: one long recording, round and round
+  if (!flock) {
+    if (!place.birds || !more.birds) return;
+    const a = seamless(more.birds.getChannelData(0).slice(), 2.5), b = ctx.createBuffer(1, a.length, RATE); b.copyToChannel(a, 0);
+    const g = new GainNode(ctx, { gain: 0 }); g.connect(out); g.connect(new GainNode(ctx, { gain: 0.3 })).connect(valley); flock = g.gain;
+    for (const pan of [-0.7, 0.7]) { const s = new AudioBufferSourceNode(ctx, { buffer: b, loop: true }); s.connect(new StereoPannerNode(ctx, { pan })).connect(g); s.start(0, pan > 0 ? b.duration * 0.43 : 0); } // different birds on each side
+  }
+  const t = ctx.currentTime, swell = 0.5 + 0.3 * Math.sin(t * BIRDS.slow) + 0.2 * Math.sin(t * BIRDS.slower + 1);
+  set2(flock, BIRDS.loud * place.birds * (BIRDS.least + (1 - BIRDS.least) * swell), 1.2);
+}
+export function hornbills(side) { // a pair of them, calling as they come over the rider and away down the road
+  if (!more.hornbill || !ctx || !on || ctx.state !== 'running') return;
+  const t = ctx.currentTime, [from, len] = BIRDS.clip, s = new AudioBufferSourceNode(ctx, { buffer: more.hornbill }), g = new GainNode(ctx, { gain: BIRDS.over }), p = new StereoPannerNode(ctx, { pan: 0.7 * side });
+  g.gain.setValueAtTime(BIRDS.over, t + 3); g.gain.linearRampToValueAtTime(BIRDS.over * 0.4, t + len); p.pan.linearRampToValueAtTime(-0.25 * side, t + len);
+  s.connect(g).connect(p).connect(out); p.connect(new GainNode(ctx, { gain: 0.5 })).connect(valley); s.start(0, from, len); wait.wild = Math.max(wait.wild, len + 6); calls.push([+(place.along * 30).toFixed(1), 'hornbills']);
+}
 let motor = null;
 function fromBehind() {
   const k = place.engine;
@@ -427,7 +453,7 @@ export function updateSound(dt) {
     set('tyre', Math.min(1, sp * 1.3));
     set('wet', Math.min(1, sp * 1.2) * sp);
     set('chain', bike.effort * Math.min(1, bike.speed / 3));
-    set('click', bike.speed > 0.4 ? (1 - bike.effort) * (0.5 + 0.5 * sp) : 0);
+    set('click', bike.speed > 0.4 && !place.down ? (1 - bike.effort) * (0.5 + 0.5 * sp) : 0);
     set('leaves', wind);
     set('cricket', mix.insects * (1 - 0.92 * still) * (1 - 0.45 * sp) * (1 - 0.95 * smooth(0.15, 0.6, fear)) * (place.hush > 0 ? 0 : 1)); // the insects stop when it is near
     set('dread', mix.low * (0.35 + 0.65 * fear));
@@ -437,6 +463,7 @@ export function updateSound(dt) {
     set('ranat', place.shrine); // the first music of the game, a wooden xylophone far off at the shrine
     fromBehind();
     onAir();
+    if (place.dawn) birdsong();
     const t = ctx.currentTime;
     loops.click.srcs[0].playbackRate.setTargetAtTime(0.35 + sp * 1.5, t, 0.1);
     loops.chain.srcs[0].playbackRate.setTargetAtTime(0.4 + sp * 0.9, t, 0.1);
@@ -451,7 +478,7 @@ export function updateSound(dt) {
   if (due('snap', dt)) play('snap', wood * rand(0.05, 0.16), rand(-0.95, 0.95), rand(0.75, 1.15), 0.4);
   if (due('crack', dt)) play('crack', wood * rand(0.12, 0.3), rand(0.4, 0.95) * (Math.random() < 0.5 ? -1 : 1), rand(0.75, 1.1), 0.6);
   if (due('creak', dt)) play('creak', wood * rand(0.05, 0.13), rand(-0.95, 0.95), rand(0.7, 1.15), 0.5);
-  if (due('rustle', dt)) { const p = rand(0.5, 1) * (Math.random() < 0.5 ? -1 : 1); play('rustle', wood * rand(0.07, 0.16), p, rand(0.85, 1.1), 0.25); if (Math.random() < 0.45) play('snap', wood * rand(0.1, 0.2), p, rand(0.8, 1.1), 0.4, rand(0.8, 2.4)); } // it treads on a twig
+  if (!place.down && due('rustle', dt)) { const p = rand(0.5, 1) * (Math.random() < 0.5 ? -1 : 1); play('rustle', wood * rand(0.07, 0.16), p, rand(0.85, 1.1), 0.25); if (Math.random() < 0.45) play('snap', wood * rand(0.1, 0.2), p, rand(0.8, 1.1), 0.4, rand(0.8, 2.4)); } // it treads on a twig
   if (due('drip', dt)) play('drip', rand(0.015, 0.05), rand(-0.9, 0.9), rand(0.7, 1.5), 0.25);
 }
 
