@@ -1,0 +1,113 @@
+// The road through the forest, and the ride along it to the viewpoint at km 30.
+import * as THREE from 'three';
+import { MAX_SPEED, ROAD_HALF, STEER_RATE, GOAL_Z, START_Z, FIELD_AHEAD, ROUTE_LEN, SHOWN_LEN } from './config.js';
+import { scene, camera, body, U, updateDust, updateSky, addGrass } from './core.js';
+import { setEye, bent, turnAt, headingAt } from './route.js';
+import { bike, ride, steerWish, lookWish, bikeMotion } from './bike.js';
+import { updateBalance, fallMotion, isDown } from './balance.js';
+import { LINES } from './story.js';
+import { NO_MIRROR, wetGround, drawMirror, update as updateNight } from './night.js';
+import { buildGate, updateGate } from './gate.js';
+import { place } from './sound.js';
+import { buildShrine, updateShrine } from './shrine.js';
+import { buildRadios, updateRadios } from './radio.js';
+import { buildCrossers, updateCrossers } from './crossers.js';
+import { buildOwl, updateOwl } from './owl.js';
+import { buildRabbit, updateRabbit } from './rabbit.js';
+import { updateBehind } from './behind.js';
+import { updateFriend } from './friend.js';
+import { buildTv, updateTv, filmTv } from './tv.js';
+import { buildStranger } from './stranger.js';
+import { buildViewpoint, updateViewpoint } from './viewpoint.js';
+
+// ---------- config ----------
+const EDGE = ROAD_HALF + 0.75;            // how far off the road the bicycle can go
+const LOOK = 0.15, LOOK_END = 1.9;        // height the rider looks at while riding, and on arrival
+const LOOK_AHEAD = 20;                    // metres; the eyes follow the road into turns and over crests
+const GLANCE = 3, GLANCE_NARROW = 5.6;                       // metres to the right, twenty metres ahead: how far the rider looks round at the shrine, and on an upright phone, where its name board would be off the screen
+const TURN = 1.2, TURN_SPEED = 5;         // how far the rider can look round, in radians, and how quickly the head follows
+const NOD = 0.4;                          // how far the head follows a slope: 0 looks level, so hills loom; 1 looks along the road
+const LEAN = 0.04;                        // how far the rider leans into a turn
+const GROUND = { behind: 24, ahead: 236, step: 2 };
+
+// ---------- ground: one strip that moves along with the rider; js/night.js shapes and paints it ----------
+const ground = (() => {
+  const xs = [-75, -56, -42, -32, -25, -19, -14.5, -11, -8.5, -6.8, -5.6, -4.7, -3.2, -1.6, 0, 1.6, 3.2, 4.7, 5.6, 6.8, 8.5, 11, 14.5, 19, 25, 32, 42, 56, 75];
+  const n = (GROUND.behind + GROUND.ahead) / GROUND.step, g = new THREE.PlaneGeometry(1, GROUND.behind + GROUND.ahead, xs.length - 1, n).rotateX(-Math.PI / 2).translate(0, 0, (GROUND.behind - GROUND.ahead) / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setX(i, xs[i % xs.length]);
+  const mat = new THREE.MeshLambertMaterial();
+  mat.onBeforeCompile = wetGround;
+  const m = new THREE.Mesh(g, mat);
+  m.layers.set(NO_MIRROR); // it reads the reflection, so it cannot be in it
+  m.frustumCulled = false; m.renderOrder = 0.5; // after what stands on it: its shader is the dearest, and need not run where it is hidden
+  scene.add(m);
+  return m;
+})();
+addGrass({ cover: 'smoothstep(ROAD_HALF - 0.35, ROAD_HALF + 0.3, abs(root.x) - 0.55) * mix(0.62, 1.0, smoothstep(6.5, 8.5, abs(root.x))) * (1.0 - yard(root.x, root.y)) * (1.0 - opened(root.x, root.y)) * (1.0 - shrined(root.x, root.y))', lift: 'hill(root)' }).layers.set(NO_MIRROR);
+buildGate();
+buildShrine();
+buildRadios();
+buildCrossers();
+buildOwl();
+buildRabbit();
+buildStranger();
+buildViewpoint();
+buildTv();
+
+// ---------- the ride ----------
+const state = { lateral: -1.9, z: START_Z, finished: false, lookUp: LOOK, lean: 0, turn: 0 };
+let nextLine = 1;
+while (nextLine < LINES.length && -START_Z >= LINES[nextLine][0]) nextLine++;
+const motion = { x: 0, y: 0, roll: 0, pitch: 0 }, aim = new THREE.Vector3();
+
+export default {
+  draw: drawMirror,
+  hello: LINES[0]?.[0] === 0 ? LINES[0][1] : '', // said as the ride begins
+  update(dt, t, hud) {
+    const nudge = updateBalance(dt, state.lateral, hud, state.finished), down = isDown();
+    ride(dt, down ? 0 : steerWish(), state.finished || down ? false : null);
+    const sp = bike.speed / MAX_SPEED;
+    state.lateral += bike.steer * dt * STEER_RATE * Math.min(1, sp * 2.2);
+    state.lateral += (bike.push + nudge) * dt;
+    state.lateral = THREE.MathUtils.clamp(state.lateral, -EDGE, EDGE);
+    if (state.finished) state.lateral += (-2.7 - state.lateral) * Math.min(1, dt * 0.12 * bike.speed); // rolls to a stop beside the terrace
+    state.z -= bike.speed * dt;
+    if (!state.finished && state.z <= GOAL_Z) { state.finished = true; hud.finish(); }
+
+    place.along = state.z / GOAL_Z; place.look = state.turn;
+    setEye(state.z);
+    bikeMotion(motion);
+    fallMotion(motion);
+    const x = state.lateral;
+    camera.position.set(x + motion.x, motion.y, state.z);
+    state.lookUp += ((state.finished ? LOOK_END : LOOK) - state.lookUp) * Math.min(1, dt * 1.2);
+    bent(x * 0.6 + (camera.aspect < 1 ? GLANCE_NARROW : GLANCE) * place.glance, 0, state.z - LOOK_AHEAD, aim);
+    aim.y = aim.y * NOD + state.lookUp;
+    camera.lookAt(aim);
+    state.lean += (turnAt(state.z - 4) * bike.speed * bike.speed * LEAN - state.lean) * Math.min(1, dt * 3);
+    camera.rotateZ(motion.roll - state.lean); if (motion.pitch) camera.rotateX(motion.pitch);
+    state.turn += (lookWish() * TURN - state.turn) * Math.min(1, dt * TURN_SPEED);
+    camera.rotateY(-state.turn); if (body.parent === camera) body.rotation.y = state.turn; // the head turns, the bicycle does not
+    if (state.finished && !isDown()) filmTv(dt, t, hud);
+
+    hud.distance(Math.max(0, Math.round((state.z - GOAL_Z) * SHOWN_LEN / ROUTE_LEN)));
+    if (nextLine < LINES.length && -state.z >= LINES[nextLine][0]) hud.say(LINES[nextLine++][1]);
+
+    ground.position.z = Math.round(state.z / GROUND.step) * GROUND.step;
+    U.uOrigin.value.set(x, state.z - FIELD_AHEAD);
+    updateSky(THREE.MathUtils.clamp(state.z / GOAL_Z, 0, 1), headingAt(state.z));
+    updateDust(dt, x, state.z - 2.4, 0, -1, bike.speed, sp * 0.25);
+    updateGate(dt, t, x, state.z - 1.2, bike.speed);
+    updateShrine(dt, t, state.z);
+    updateRadios(t, state.z);
+    updateCrossers(dt, x, state.z);
+    updateOwl(dt, x, state.z);
+    updateRabbit(dt, x, state.z);
+    updateBehind(dt, state.z);
+    updateFriend(dt, t, state.z);
+    updateViewpoint(state.z);
+    updateNight(dt, t, state.z);
+    updateTv(dt, t, state.z);
+  },
+};

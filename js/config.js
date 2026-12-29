@@ -1,0 +1,74 @@
+// Tunable numbers and small shared helpers.
+// ---------- config ----------
+export const MOBILE = matchMedia('(pointer: coarse)').matches;
+export const ROAD_HALF = 4.5;
+export const MAX_SPEED = 12;              // units/s (about 43 km/h on display)
+export const PEDAL_ACCEL = 4, COAST_DRAG = 0.9, BRAKE = 10;
+export const STEER_RATE = 5;              // sideways units/s at full speed
+export const WHEEL_R = 0.37;
+export const ROUTE_LEN = 5000;            // metres from the gate to the viewpoint; js/route.js has the turns and hills
+export const SHOWN_LEN = 30000;           // metres shown on the screen for the whole ride: the length of the real road, so the number falls six times as fast as the wheels turn
+export const GOAL_Z = -ROUTE_LEN;         // where the bicycle starts to brake; the paved viewpoint begins just after
+export const GATE_Z = -36;                // the mountain gate, seen from where the ride begins
+export const SHRINE_Z = -600;             // the shrine, up the steps on the right
+export const VIEW_DOTS = 960 * 540;        // the picture's largest size (body in index.html); anything larger is drawn with no more dots than this, and stretched
+export const view = { wide: 1, high: 1, top: 0 }; // the picture in screen dots; its largest size is set on body in index.html
+const measure = () => { const b = document.body.getBoundingClientRect(); view.wide = Math.max(1, Math.round(b.width)); view.high = Math.max(1, Math.round(b.height)); view.top = b.top; };
+measure(); addEventListener('resize', measure);
+export const PARAMS = new URLSearchParams(location.search);
+export const START_Z = -Math.min(ROUTE_LEN - 20, Math.max(0, Number(PARAMS.get('start')) || 0)); // ?start=600 for testing
+export const FIELD = 84;                  // side of the grass square that follows the rider
+export const FIELD_AHEAD = 32;
+export const GRASS_N = MOBILE ? 5500 : 11500;
+// Picture quality, chosen on the title screen. pixels: dots drawn per screen dot, and the most it may be; samples: smoothing of edges; mirror: size of the reflections, as a share of the screen; sharpen: 0 is off, 1.5 is a lot; grass: share of the blades; calm: the reflections are drawn every second frame
+export const QUALITY = {
+  low: { pixels: 0.6, most: MOBILE ? 1 : 0.9, samples: 0, mirror: 0.3, sharpen: 0.9, grass: 0.5, calm: true }, // for computers and phones without a graphics card of their own
+  standard: { pixels: 1, most: MOBILE ? 1.5 : 2, samples: 2, mirror: MOBILE ? 0.3 : 0.4, sharpen: 0, grass: 1, calm: false },
+  high: { pixels: 1.25, most: 2, samples: 4, mirror: MOBILE ? 0.45 : 0.55, sharpen: 1.3, grass: 1, calm: false },
+};
+export const PACE = { slow: 1 / 50, aim: 1 / 64, poor: 1 / 36, least: 0.72, watch: 45, good: 1 / 57, calm: 14, back: 1.15, raises: 4 }; // when frames take longer than slow (seconds), fewer dots are drawn so that they take aim, but never less than this share; slower than poor even so: the quality below is needed; watch: frames measured each time; after calm measurements in a row that were good, this much is given back, but only so many times, as each change holds up a frame
+export const BLOOM = { strength: 0.28, radius: 0.6, threshold: 1.0 };
+export const EXPOSURE = 1.055;               // brightness of the whole picture
+export const SEEN = { ahead: 55, side: 18, grass: 34, behind: 9.5, step: 4 }; // metres: plants farther ahead or farther from the road, and grass farther ahead, are lost in the dark and are not drawn; they are sorted out anew each time the rider has moved this step
+export const DUST_N = 140;
+// The sky, blended by distance ridden. The "sun" is the moon, a smear of light behind the fog; elev is its height in degrees.
+export const SKY_KEYS = [
+  { at: 0.0, top: 0x06090a, horizon: 0x11181a, sun: 0x0c1012, sunI: 0.1, hemiS: 0x6f8586, hemiG: 0x14181a, hemiI: 0.05, elev: 17, glow: 1 },
+  { at: 0.975, top: 0x06090a, horizon: 0x11181a, sun: 0x120f0d, sunI: 0.1, hemiS: 0x7f807a, hemiG: 0x191614, hemiI: 0.05, elev: 23, glow: 1 },
+  { at: 1.0, top: 0x070b10, horizon: 0x182126, sun: 0x5a6c78, sunI: 0.7, hemiS: 0x7f98a0, hemiG: 0x191a18, hemiI: 0.16, elev: 17, glow: 1 }, // the sky opens at the viewpoint
+];
+export const FOG = 0.099;                 // how thick the fog is; larger hides things sooner
+export const FOG_DRIFT = 0.22;            // how fast it moves; 1 is a wind, 0 hangs still
+export const MOON = -0.95;                // radians to the right of straight ahead, when standing at the viewpoint: over the valley on the left
+
+export const rand = (a, b) => a + Math.random() * (b - a);
+export const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+// The viewpoint at km 30: a paved terrace on the left with the valley behind it, a gravel car park on the right. The road itself runs on.
+const VALLEY = { edge: 17, deep: 34, over: 18, before: 4, after: 44, soft: 14 }; // metres from the road to the edge of the terrace, how far the ground falls and over what width, where the view opens and closes (from the goal), and how gradually
+export const PARK = { from: 6.2, to: 24, before: 8, after: 24 };
+export const rim = z => VALLEY.edge + 0.7 * Math.sin(z * 0.31) + 0.4 * Math.sin(z * 0.83);
+const valley = z => smooth(GOAL_Z - VALLEY.after - VALLEY.soft, GOAL_Z - VALLEY.after, z) * (1 - smooth(GOAL_Z + VALLEY.before, GOAL_Z + VALLEY.before + VALLEY.soft, z));
+// The mountain that stands behind the shrine and on both sides of it: metres high, and where it begins and ends across the road.
+const PEAK = { high: 34, from: 15, wide: 45 };
+const peak = (x, z) => { const d = z - SHRINE_Z, a = PEAK.from - 5 * Math.max(smooth(14, 24, d), 1 - smooth(-32, -22, d)); return x < 9 ? 0 : PEAK.high * smooth(a, a + PEAK.wide, x) * smooth(-95, -40, d) * (1 - smooth(35, 80, d)); };
+export const hill = (x, z) => peak(x, z) + smooth(8, 110, Math.abs(x)) *
+  (9 + 7 * Math.sin(x * 0.021 + z * 0.013) + 5 * Math.sin(z * 0.027 - x * 0.011 + 2)) * (x < 0 ? 1 - valley(z) : 1) - (x < 0 ? VALLEY.deep * smooth(rim(z), rim(z) + VALLEY.over, -x) * valley(z) : 0); // x is metres from the road centre; on the left the ground falls away at the viewpoint
+
+// The same hill function in GLSL, plus noise. Keep in step with hill().
+export const GLSL = `
+  #define ROAD_HALF ${ROAD_HALF.toFixed(2)}
+  float peak(vec2 p){ float d = p.y - (${SHRINE_Z.toFixed(1)}), a = ${PEAK.from.toFixed(1)} - 5.0 * max(smoothstep(14.0, 24.0, d), 1.0 - smoothstep(-32.0, -22.0, d));
+    return ${PEAK.high.toFixed(1)} * smoothstep(a, a + ${PEAK.wide.toFixed(1)}, p.x) * smoothstep(-95.0, -40.0, d) * (1.0 - smoothstep(35.0, 80.0, d)); }
+  float rim(float z){ return ${VALLEY.edge.toFixed(1)} + 0.7 * sin(z * 0.31) + 0.4 * sin(z * 0.83); }
+  float valley(float z){ return smoothstep(${(GOAL_Z - VALLEY.after - VALLEY.soft).toFixed(1)}, ${(GOAL_Z - VALLEY.after).toFixed(1)}, z) * (1.0 - smoothstep(${(GOAL_Z + VALLEY.before).toFixed(1)}, ${(GOAL_Z + VALLEY.before + VALLEY.soft).toFixed(1)}, z)); }
+  float hill(vec2 p){ return peak(p) + smoothstep(8.0, 110.0, abs(p.x)) *
+    (9.0 + 7.0 * sin(p.x * 0.021 + p.y * 0.013) + 5.0 * sin(p.y * 0.027 - p.x * 0.011 + 2.0)) * (p.x < 0.0 ? 1.0 - valley(p.y) : 1.0) - (p.x < 0.0 ? ${VALLEY.deep.toFixed(1)} * smoothstep(rim(p.y), rim(p.y) + ${VALLEY.over.toFixed(1)}, -p.x) * valley(p.y) : 0.0); }
+  float yard(float off, float z){ return (1.0 - smoothstep(15.5, 18.5, abs(off))) * smoothstep(${(GATE_Z - 9).toFixed(1)}, ${(GATE_Z - 6).toFixed(1)}, z) * (1.0 - smoothstep(${(GATE_Z + 22).toFixed(1)}, ${(GATE_Z + 25).toFixed(1)}, z)); } // open ground at the gate
+  float terrace(float off, float z){ return smoothstep(-4.6, -5.0, off) * smoothstep(${(GOAL_Z - VALLEY.after - 2).toFixed(1)}, ${(GOAL_Z - VALLEY.after + 2).toFixed(1)}, z) * (1.0 - smoothstep(${(GOAL_Z + VALLEY.before - 2).toFixed(1)}, ${(GOAL_Z + VALLEY.before + 3).toFixed(1)}, z)); }
+  float park(float off, float z){ return smoothstep(${(PARK.from - 0.5).toFixed(1)}, ${(PARK.from + 0.3).toFixed(1)}, off) * (1.0 - smoothstep(${(PARK.to - 1).toFixed(1)}, ${(PARK.to + 1).toFixed(1)}, off)) * smoothstep(${(GOAL_Z - PARK.after - 1.5).toFixed(1)}, ${(GOAL_Z - PARK.after + 1.5).toFixed(1)}, z) * (1.0 - smoothstep(${(GOAL_Z + PARK.before - 1.5).toFixed(1)}, ${(GOAL_Z + PARK.before + 1.5).toFixed(1)}, z)); }
+  float opened(float off, float z){ return max(terrace(off, z), park(off, z)); } // no forest at the viewpoint
+  float shrined(float off, float z){ return smoothstep(5.0, 5.8, off) * (1.0 - smoothstep(-1.0, 1.0, off - mix(22.5, 11.0, smoothstep(${(SHRINE_Z + 12).toFixed(1)}, ${(SHRINE_Z + 18).toFixed(1)}, z)))) * smoothstep(${(SHRINE_Z - 21).toFixed(1)}, ${(SHRINE_Z - 18).toFixed(1)}, z) * (1.0 - smoothstep(${(SHRINE_Z + 34).toFixed(1)}, ${(SHRINE_Z + 44).toFixed(1)}, z)); } // the clearing round the shrine
+  float hash2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float gnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + vec2(1,0)), f.x), mix(hash2(i + vec2(0,1)), hash2(i + vec2(1,1)), f.x), f.y); }
+`;

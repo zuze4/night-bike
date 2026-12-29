@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Night Bike</title>
+<style>
+  @font-face{font-family:Title;src:url(assets/title.ttf);font-display:block}
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{position:relative;width:100%;margin:0 auto;top:50%;transform:translateY(-50%)} /* a phone held upright: all of it. The transform keeps everything "fixed" inside the body */
+  @media (min-aspect-ratio:1/1),(min-width:600px){body{--wide:min(100vw,960px,177.78vh);--wide:min(100vw,960px,177.78dvh);width:var(--wide);height:calc(var(--wide)*.5625)}} /* everything else: 16:9, never wider than 960 (half of 1920), in the middle of a black screen */
+  canvas{display:block;position:fixed;inset:0}
+  @media (min-width:1000px){canvas{-webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}} /* the sides melt into the black around it */
+  #speed{position:fixed;top:14px;left:16px;color:#fff;font-weight:800;text-shadow:0 2px 6px rgba(0,0,0,.35)}
+  #speed b{font-size:38px;display:block;line-height:1}
+  #speed small{font-size:13px;opacity:.9}
+  #goal{position:fixed;top:14px;right:16px;color:#fff;font-weight:700;font-size:14px;text-shadow:0 2px 6px rgba(0,0,0,.35)}
+  #sub{position:fixed;left:0;right:0;top:34%;text-align:center;font-size:clamp(28px,7vw,60px);font-weight:900;font-style:italic;letter-spacing:2px;color:#ffe03a;text-shadow:0 5px 0 rgba(0,0,0,.35);opacity:0;transition:opacity .35s;pointer-events:none}
+  #sub.show{opacity:1}
+  #sub{color:#e8e4da;text-shadow:0 0 24px rgba(0,0,0,.9)}
+  .cover{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;text-align:center;color:#d9d6cd;background:radial-gradient(rgba(0,0,0,.45),rgba(0,0,0,.92));transition:opacity 1.2s,visibility 1.2s}
+  .cover h1{margin:0;font-size:clamp(44px,12vw,96px);line-height:1.2;color:#c3140f;text-shadow:0 0 40px rgba(160,0,0,.55)}
+  .cover p{margin:0;font-size:16px;line-height:1.6}
+  .cover small{font-size:13px;line-height:1.6;opacity:.75}
+  .cover button{margin-top:14px;font:700 18px system-ui,sans-serif;padding:13px 34px;border:1px solid #c3140f;border-radius:999px;background:rgba(60,4,3,.7);color:#fff;cursor:pointer}
+  .cover.gone{opacity:0;visibility:hidden;pointer-events:none}
+  #title{justify-content:flex-start;padding:max(3vh,16px) 24px calc(5vh + env(safe-area-inset-bottom));background:linear-gradient(rgba(0,0,0,.08),transparent 32%,transparent 52%,rgba(0,0,0,.66))} /* the gate shows between the name and the button */
+  #title h1{font:400 clamp(58px,min(17vw,17vh),132px)/1.05 Title,serif;letter-spacing:.04em;color:transparent;background:linear-gradient(#f4f7f7 12%,#b9c2c3 48%,rgba(140,150,152,.28) 88%);-webkit-background-clip:text;background-clip:text;text-shadow:none;filter:drop-shadow(0 0 5px rgba(222,232,233,.4)) drop-shadow(0 0 26px rgba(190,204,206,.5));padding:.3em .4em;margin:-.22em -.25em;-webkit-mask:linear-gradient(100deg,#000 20%,rgba(0,0,0,.42) 42%,#000 60%,rgba(0,0,0,.55) 82%,#000) 0 0/300% 100%;mask:linear-gradient(100deg,#000 20%,rgba(0,0,0,.42) 42%,#000 60%,rgba(0,0,0,.55) 82%,#000) 0 0/300% 100%;animation:drift 26s ease-in-out infinite alternate} /* mist passes slowly across the letters */
+  @keyframes drift{to{-webkit-mask-position:100% 0;mask-position:100% 0}}
+  @media (prefers-reduced-motion:reduce){#title h1{animation:none}}
+  #title .round,#title button{border-color:rgba(200,212,214,.55);background:rgba(28,34,36,.62)}
+  /* a rubber stamp in red ink that did not take everywhere */
+  #stamp{margin:6px 14px 0;padding:.12em .5em .1em .62em;border:4px solid #d0241a;border-radius:5px;outline:1.5px solid #d0241a;outline-offset:-9px;color:#d0241a;font:800 30px/1.35 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;transform:rotate(-7deg);opacity:.92;pointer-events:none;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='120'%3E%3Cfilter id='a' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09 .13' numOctaves='4' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 5.5 0 0 0 -1.75'/%3E%3C/filter%3E%3Crect width='220' height='120' filter='url(%23a)'/%3E%3C/svg%3E");mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='120'%3E%3Cfilter id='a' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09 .13' numOctaves='4' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 5.5 0 0 0 -1.75'/%3E%3C/filter%3E%3Crect width='220' height='120' filter='url(%23a)'/%3E%3C/svg%3E")}
+  #title.reading #stamp{display:none}
+  @media (max-height:520px){#stamp{position:absolute;left:340px;top:18px;margin:0;font-size:20px;border-width:3px;outline-offset:-6px}} /* no room under the name: beside it */
+  #title p{margin-top:auto}
+  #title #warn{opacity:1;max-width:30em;color:#d9d6cd}
+  #warn b{color:#ff7a6e}
+  #title:not(.gone) ~ #bell{display:none}
+  @media (max-width:599px){#title{padding-top:54px}} /* below the speed and distance */
+  #title::before{content:"";position:absolute;inset:0;z-index:-1;background:#000;opacity:0;transition:opacity 1.6s}
+  #title.loading::before{opacity:1}
+  /* the menu has a picture of its own: a helmet and gloves left lying on the road, with fog drifting over it (painted by design/menu.js and by drift() below) */
+  #title .drift{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;-webkit-mask:linear-gradient(transparent 4%,#000 24%,#000 58%,transparent 92%);mask:linear-gradient(transparent 4%,#000 24%,#000 58%,transparent 92%)}
+  .drift i{position:absolute;top:0;left:0;height:100%;width:400%;background-size:50% 100%;animation:fogdrift 95s linear infinite;opacity:.5}
+  .drift i+i{top:18%;animation-duration:150s;animation-direction:reverse;opacity:.4}
+  @keyframes fogdrift{to{transform:translateX(-50%)}}
+  #title.loading .drift{display:none}
+  #title::after{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(rgba(0,0,0,.1),transparent 30%,transparent 55%,rgba(0,0,0,.72)),#000 url(assets/menu-tall.webp) 60% 50%/cover;transform-origin:65% 52%;animation:nearer 36s ease-in-out infinite alternate}
+  @keyframes nearer{to{transform:scale(1.07)}}
+  @media (prefers-reduced-motion:reduce){#title::after,.drift i{animation:none}}
+  @media (min-aspect-ratio:1/1),(min-width:600px){
+    #title::after{background:linear-gradient(90deg,rgba(0,0,0,.55),transparent 55%),#000 url(assets/menu-wide.webp) 50% 50%/cover}
+    #title:not(.reading){align-items:flex-start;text-align:left;padding-left:clamp(40px,6vw,84px)}
+    #title:not(.reading) #act{justify-content:flex-start}
+    #title:not(.reading) #credit{text-align:left;left:clamp(40px,6vw,84px)}
+  }
+  @media (min-aspect-ratio:1/1) and (max-height:480px){ /* a phone held sideways */
+    #title:not(.reading){padding-left:84px}
+    #title:not(.reading) #credit{left:auto;right:24px;text-align:right}
+  }
+  @media (min-width:1000px){#title::after{-webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}}
+  #title:not(.gone) ~ #sound{top:14px}
+  #title:not(.gone) ~ .hud,body.end .hud,body.end #bell{display:none}
+  #act{height:62px;margin-top:6px;display:flex;align-items:center;justify-content:center;width:min(320px,80vw)}
+  #title #start,#title #fold{margin:0}
+  #title.loading #start,#title:not(.loading) #load{display:none}
+  #load{width:100%;font-size:16px;line-height:1.5}
+  #load b{display:block;font-size:14px;opacity:.75;font-variant-numeric:tabular-nums}
+  #load i{display:block;height:3px;margin-bottom:9px;border-radius:2px;background:rgba(200,212,214,.16);overflow:hidden}
+  #load i::after{content:"";display:block;height:100%;background:#c3140f;box-shadow:0 0 12px #c3140f;transform-origin:0 0;transform:scaleX(var(--done,0));transition:transform .45s ease-out}
+  #load button{display:none}
+  #load.failed i,#load.failed b{display:none}
+  #title #load.failed button{display:inline-block;margin:8px 0 0;font-size:15px;padding:9px 24px}
+  #quality{display:flex;border:1px solid rgba(200,212,214,.4);border-radius:999px;overflow:hidden;background:rgba(12,16,18,.55)}
+  #title #quality button{margin:0;border:0;border-radius:0;background:none;color:#aeb6b7;font:600 14px system-ui,sans-serif;padding:0 16px;min-height:44px}
+  #title #quality button[aria-pressed=true]{background:rgba(200,212,214,.2);color:#fff}
+  #title button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+  /* the sheet of paper to read while loading: folded twice, damp at the edges */
+  #paper{display:none;box-sizing:border-box;width:min(480px,88vw);min-height:0;overflow:auto;touch-action:pan-y;margin:auto 0;padding:clamp(22px,5vw,38px) clamp(22px,6vw,42px);transform:rotate(-1.1deg);text-align:left;color:#211a10;font-family:"Noto Serif Thai","TH Sarabun New","Leelawadee UI",Thonburi,serif;
+    background:linear-gradient(90deg,transparent 49.7%,rgba(40,28,10,.3) 50%,rgba(255,250,230,.22) 50.4%,transparent 51.2%),linear-gradient(transparent 49.6%,rgba(40,28,10,.3) 50%,rgba(255,250,230,.22) 50.5%,transparent 51.6%),radial-gradient(circle at 88% 12%,rgba(74,46,14,.34),transparent 24%),radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(44,28,8,.55) 108%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .05' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .16 0 0 0 0 .11 0 0 0 0 .05 0 0 0 1.1 -.52'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"),#b3a88e;
+    box-shadow:0 18px 50px #000,0 2px 6px rgba(0,0,0,.8);clip-path:polygon(0 1%,9% 0,24% .8%,41% 0,63% .6%,82% 0,100% .9%,99.4% 18%,100% 39%,99.2% 61%,100% 84%,98.6% 99%,80% 100%,58% 99.1%,37% 100%,17% 99.3%,1% 100%,.6% 77%,0 52%,.8% 27%)}
+  #title.reading #paper{display:block}
+  #title.reading > p,#title.reading > small,#title.reading #quality,#title.reading #start,#title:not(.reading) #fold,#title.loading #fold{display:none}
+  #paper h2{margin:0 0 .5em;font-size:clamp(21px,5.6vw,28px);line-height:1.4;border-bottom:1px solid rgba(33,26,16,.5);padding-bottom:.35em}
+  #paper h2 a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
+  #paper h2 a:focus-visible{outline:2px solid #211a10;outline-offset:3px}
+  #title #paper p{margin:0;white-space:pre-line;color:#1a130a;opacity:1;font-weight:500;text-shadow:none;font-size:clamp(16px,4.3vw,19px);line-height:1.85}
+  #credit{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));text-align:center;font-size:13px;line-height:1.2;letter-spacing:.04em;color:#a9b1b1;pointer-events:none}
+  #hint{position:fixed;left:16px;right:16px;bottom:calc(5vh + env(safe-area-inset-bottom));text-align:center;color:#d9d6cd;font-size:16px;line-height:1.6;text-shadow:0 1px 8px #000,0 0 3px #000;opacity:0;transition:opacity .8s;pointer-events:none}
+  #hint.show{opacity:1}
+  #steady{position:fixed;left:50%;bottom:calc(24% + env(safe-area-inset-bottom));width:116px;height:116px;margin-left:-58px;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:rgba(18,24,27,.8);color:#fff;font:700 20px/1.3 system-ui,sans-serif;cursor:pointer;touch-action:none}
+  #steady.show{display:flex}
+  #steady.show ~ #bell{visibility:hidden}
+  #steady.toleft{left:20px;margin-left:0}
+  #steady.toright{left:auto;right:20px;margin-left:0}
+  #steady svg{position:absolute;inset:0;transform:rotate(-90deg)}
+  #steady circle{fill:none;stroke:rgba(200,212,214,.25);stroke-width:7}
+  #steady .left{stroke:#e03127;stroke-dasharray:100;animation:runout var(--for,1s) linear both}
+  #steady small{font:600 13px system-ui,sans-serif;opacity:.75}
+  @media (pointer:coarse){#steady small{display:none}}
+  @keyframes runout{to{stroke-dashoffset:100}}
+  #step{position:fixed;left:50%;bottom:calc(6vh + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1;min-height:52px;font:700 18px system-ui,sans-serif;padding:13px 38px;border:1px solid rgba(200,212,214,.55);border-radius:999px;background:rgba(28,34,36,.78);color:#fff;cursor:pointer;opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s}
+  #step.show{opacity:1;visibility:visible}
+  #step:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  #end{display:none;background:none;justify-content:flex-end;padding-bottom:calc(4vh + env(safe-area-inset-bottom));animation:dark 1.6s ease-out both}
+  #end button{border-color:rgba(200,212,214,.55);background:rgba(28,34,36,.72)}
+  @keyframes dark{from{opacity:0}to{opacity:1}}
+  @media (min-aspect-ratio:1/1) and (min-height:521px),(min-width:600px) and (min-height:521px){#title{padding-top:14px;gap:10px}#title h1{font-size:88px}#title.reading h1{font-size:66px}#paper{width:min(560px,88vw);padding:22px 40px}#title #paper p{font-size:17px;line-height:1.75}#paper h2{font-size:22px}#title{padding-bottom:38px}}
+  @media (max-height:520px){#credit{text-align:right;right:calc(16px + env(safe-area-inset-right))}#paper{width:min(680px,88vw);padding:16px 34px}#title #paper p{font-size:15px;line-height:1.7}#paper h2{font-size:19px}#title{padding-top:8px;gap:6px}#title h1{font-size:52px}#act{height:48px;margin:0}#title #start{padding:9px 30px}}
+  .round{position:fixed;border:0;border-radius:50%;background:rgba(20,28,36,.62);color:#fff;cursor:pointer;padding:0;touch-action:none}
+  .round:active{transform:scale(.92)}
+  #sound{top:84px;left:14px;width:44px;height:44px;font-size:20px;z-index:3}
+  #home{top:140px;left:14px;min-width:44px;height:44px;border-radius:22px;z-index:1;display:flex;align-items:center;justify-content:center;font:700 15px system-ui,sans-serif}
+  #home svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  body.end #home,#home span{display:none}
+  #home.sure{background:rgba(110,10,7,.88);padding:0 16px 0 12px;gap:8px}
+  #home.sure span{display:inline}
+  #home:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  #bell{right:16px;bottom:calc(150px + env(safe-area-inset-bottom));width:60px;height:60px;font-size:28px}
+</style>
+</head>
+<body>
+<div id="title" class="cover panel loading reading"><div class="drift"><i></i><i></i></div>
+  <h1>Night Bike</h1>
+  <div id="stamp"></div>
+  <article id="paper"><h2><a target="_blank" rel="noopener"></a></h2><p></p></article>
+  <p></p>
+  <small>เซเมื่อไร รีบกดปุ่มทรงตัว (หรือ Space) ก่อนล้ม<br>แตะค้างเพื่อปั่น ลากซ้ายขวาเพื่อเลี้ยว หรือใช้ W A S D<br>ลากครึ่งบนของจอเพื่อหันมอง หรือใช้ Q E<br>แนะนำให้ใส่หูฟัง</small>
+  <small id="warn"><b lang="en">Photosensitive Seizure Warning</b><br>ในเกมส์มีภาพและเสียงที่อาจไม่เหมาะกับผู้ที่ไวต่อแสง</small>
+  <div id="quality" role="group" aria-label="คุณภาพของภาพ"><button data-q="low">Low</button><button data-q="standard">Standard</button><button data-q="high">Hi Quality</button></div>
+  <div id="act"><div id="load" role="status"><i></i><span></span><b></b><button>ลองใหม่</button></div><button id="fold">พับเก็บ</button><button id="start">เริ่มปั่น</button></div>
+  <footer id="credit"></footer>
+</div>
+<div id="speed" class="hud"><b id="spd">0</b><small>km/h</small></div>
+<div id="goal" class="hud">จุดชมวิว กม.30 อีก <span id="rem" style="font-variant-numeric:tabular-nums">30000</span> ม.</div>
+<button id="home" class="round hud" aria-label="กลับหน้าแรก"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.6h4.6"/></svg><span>กลับหน้าแรก?</span></button>
+<div id="sub"></div>
+<div id="hint" role="status"></div>
+<button id="step"></button>
+<button id="steady" aria-label="ทรงตัว"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="left" cx="50" cy="50" r="46" pathLength="100"/></svg><b>ทรงตัว</b><small>Space</small></button>
+<div id="end" class="cover panel"><button id="again">เริ่มเล่นใหม่</button></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import { TITLE, PAPER, READY } from './js/story.js';
+import { progress } from './js/load.js';
+
+// ---------- title and loading ----------
+const $ = id => document.getElementById(id), title = $('title'), bar = $('load'), wait = ms => new Promise(r => setTimeout(r, ms));
+document.title = document.querySelector('#title h1').textContent = TITLE.name;
+document.querySelector('#title > p').textContent = TITLE.line;
+$('credit').textContent = TITLE.credit; $('stamp').textContent = TITLE.stamp;
+Object.assign(document.querySelector('#paper a'), { textContent: PAPER.title, href: PAPER.link });
+document.querySelector('#paper p').textContent = PAPER.text;
+$('fold').onclick = () => title.classList.remove('reading'); // it stays until the reader is done, also when loading was quick
+const goHome = () => { try { sessionStorage.setItem('back', '1'); } catch { /* storage may be blocked */ } location.replace(location.pathname); };
+$('again').onclick = goHome;
+document.querySelector('#load button').onclick = () => location.reload();
+// back to the title: the first touch asks, the second goes, so that a slip of the thumb does not end the ride
+const home = $('home'); let sureTimer;
+const unsure = () => { clearTimeout(sureTimer); home.classList.remove('sure'); };
+home.onpointerdown = e => e.stopPropagation();
+home.onclick = () => {
+  if (home.classList.contains('sure')) return goHome();
+  home.classList.add('sure'); home.blur(); sureTimer = setTimeout(unsure, 3000);
+};
+try { if (sessionStorage.getItem('back')) { sessionStorage.removeItem('back'); title.classList.remove('reading'); } } catch { /* the paper has been read; not again */ }
+function drift() { // fog as a picture that repeats sideways
+  const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), N = [];
+  for (let i = 0; i < 4096; i++) N.push(Math.random());
+  const at = (x, y, n) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), k = (p, q) => N[((p % n) + (q * 61) % 4096 + n * 7) % 4096]; return (k(i, j) * (1 - a) + k(i + 1, j) * a) * (1 - b) + (k(i, j + 1) * (1 - a) + k(i + 1, j + 1) * a) * b; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0, s = 0.5; for (let n = 4; n <= 32; n *= 2) { v += s * at(x / W * n, y / H * n * 0.9, n); s /= 2; } const o = (y * W + x) * 4, k = Math.min(1, Math.max(0, (v - 0.42) / 0.36)); im.data[o] = 150; im.data[o + 1] = 164; im.data[o + 2] = 166; im.data[o + 3] = 120 * k * k * (3 - 2 * k); }
+  g.putImageData(im, 0, 0); c.toBlob(b => { const url = `url(${URL.createObjectURL(b)})`; for (const i of document.querySelectorAll('.drift i')) i.style.backgroundImage = url; });
+}
+drift();
+const art = new Image(); art.src = matchMedia('(min-aspect-ratio:1/1)').matches ? 'assets/menu-wide.webp' : 'assets/menu-tall.webp';
+let shownDone = 0;
+let word = -1, wordAt = -1e9;
+const nextWord = () => { // each stays long enough to be read, however fast or slow the loading is
+  if (bar.classList.contains('failed') || performance.now() - wordAt < 2300) return;
+  word = (word + 1) % READY.length; wordAt = performance.now(); bar.querySelector('span').textContent = READY[word];
+};
+nextWord();
+const words = setInterval(nextWord, 200);
+function loading(done, text) { // done: 0 to 1; the bar never goes back. text only marks the time, for the developer tools
+  shownDone = Math.max(shownDone, done);
+  performance.mark(text);
+  bar.style.setProperty('--done', shownDone.toFixed(3));
+  bar.querySelector('b').textContent = `${Math.round(shownDone * 100)}%`;
+  nextWord();
+}
+let quality = 'standard', setQuality = null, chosen = false; // chosen: by the player, and not to be changed for them
+try { const q = localStorage.getItem('picture'); if (['low', 'standard', 'high'].includes(q)) { quality = q; chosen = true; } } catch { /* storage may be blocked */ }
+function pick(q) {
+  quality = q;
+  for (const b of $('quality').children) b.setAttribute('aria-pressed', String(b.dataset.q === q));
+  if (chosen) try { localStorage.setItem('picture', q); } catch { /* storage may be blocked */ }
+  setQuality?.(q);
+}
+for (const b of $('quality').children) b.onclick = () => { chosen = true; pick(b.dataset.q); };
+pick(quality);
+
+// ---------- HUD ----------
+const sub = $('sub'), hintBox = $('hint'), $spd = $('spd'), $rem = $('rem');
+let subTimer, shownSpeed = -1, shownDist = -1;
+const hud = {
+  say(text, ms = 2200) {
+    sub.textContent = text;
+    sub.classList.add('show');
+    clearTimeout(subTimer);
+    subTimer = setTimeout(() => sub.classList.remove('show'), ms);
+  },
+  hint(text) { if (text) hintBox.textContent = text; hintBox.classList.toggle('show', !!text); }, // stays until it is changed
+  offer(text, act) { const b = $('step'); if (text) b.textContent = text; b.onclick = text ? () => { b.blur(); act(); } : null; b.classList.toggle('show', !!text); }, // a button at the foot of the picture; without words it goes away
+  steady(seconds, press, where) { // the button that keeps the bicycle up: how long it stays (0: gone), and on which side, away from the thumb that rides (0: the middle)
+    const b = $('steady'); b.classList.remove('show'); if (!seconds) return;
+    b.classList.toggle('toleft', where < 0); b.classList.toggle('toright', where > 0); b.style.setProperty('--for', seconds + 's'); void b.offsetWidth; b.classList.add('show');
+    b.onpointerdown = e => { e.preventDefault(); press(); };
+  },
+  distance(m) { if (m !== shownDist) $rem.textContent = shownDist = m; },
+  finish() { document.body.classList.add('end'); },
+  over() { $('end').style.display = 'flex'; },
+};
+
+// ---------- the game ----------
+async function boot() {
+  loading(0.03, 'engine');
+  progress.changed = () => loading(0.12 + 0.66 * progress.done, progress.done < 0.995 ? 'files' : 'forest');
+  await Promise.race([document.fonts.load('40px Title').catch(() => 0), wait(4000)]); // the television writes with it too
+  const [{ composer, scene, camera, U, backdrop, resizeView, keepPace, setQuality: set }, { bike, input, resizeBike }, { updateSound, soundsReady }, { default: world }, { Clock }] =
+    await Promise.all([import('./js/core.js'), import('./js/bike.js'), import('./js/sound.js'), import('./js/road.js'), import('three')]);
+  input.enabled = false; // until the start button
+  setQuality = set;
+  setQuality(quality);
+  const resize = () => { resizeView(); resizeBike(); };
+  addEventListener('resize', resize);
+  resize();
+  loading(0.86, 'sounds');
+  await Promise.race([soundsReady, wait(9000)]); // the ride works without them, and they go on loading
+  loading(0.93, 'first picture');
+  await wait(80);
+  // draw everything once, also what stands farther along the road, so nothing stutters when it first comes into view
+  world.update(1 / 60, 0, hud);
+  const hidden = [];
+  scene.traverse(o => { if (!o.visible) { let lit = false; o.traverse(c => { lit ||= c.isLight; }); if (!lit) hidden.push(o); } });
+  for (const o of hidden) o.visible = true;
+  world.draw(); composer.render(0);
+  for (const o of hidden) o.visible = false;
+  await Promise.race([art.decode().catch(() => 0), wait(5000)]); // the menu is not shown without its picture
+  progress.changed = null;
+  clearInterval(words);
+  loading(1, 'พร้อมแล้ว');
+  await wait(500);
+
+  const clock = new Clock();
+  let elapsed = 0, unseen = 0; // unseen: frames drawn behind the menu
+  function loop() {
+    requestAnimationFrame(loop);
+    if (!title.classList.contains('gone') && ++unseen > 240) return; // enough to measure how fast this computer is; then it rests until the ride
+    const real = clock.getDelta(), dt = Math.min(real, 0.05);
+    if (keepPace(real) && !chosen && quality !== 'low') pick('low'); // this computer cannot do more
+    elapsed += dt;
+    U.uTime.value = elapsed;
+    world.update(dt, elapsed, hud);
+    updateSound(dt);
+    backdrop.position.set(camera.position.x, 0, camera.position.z);
+    const kmh = Math.round(bike.speed * 3.6);
+    if (kmh !== shownSpeed) $spd.textContent = shownSpeed = kmh;
+    world.draw();
+    composer.render(dt);
+  }
+  loop();
+  title.classList.remove('loading');
+  const begin = () => {
+    if (title.classList.contains('gone')) return;
+    title.classList.add('gone');
+    input.enabled = true;
+    document.activeElement?.blur();
+    if (world.hello) hud.say(world.hello);
+  };
+  $('start').onclick = begin;
+  addEventListener('keydown', e => { if (!e.target.closest?.('button, a') && ['KeyW', 'ArrowUp', 'Space', 'Enter'].includes(e.code)) { if (title.classList.contains('reading')) { if (!e.repeat) title.classList.remove('reading'); return; } if (e.repeat && !title.classList.contains('gone')) return; begin(); input.keys[e.code] = true; } });
+}
+boot().catch(e => {
+  console.error(e);
+  bar.classList.add('failed');
+  bar.querySelector('span').textContent = document.createElement('canvas').getContext('webgl2') ? 'โหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่' : 'เบราว์เซอร์นี้แสดงภาพ 3 มิติ (WebGL 2) ไม่ได้';
+});
+</script>
+</body>
+</html>
