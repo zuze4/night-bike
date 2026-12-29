@@ -32,6 +32,8 @@ Everything else is CC0 (public domain): free to use, change and sell, no credit 
 
 `scream.mp3`: two cries cut from "Male Screams [1]" by marc3122, https://freesound.org/s/556976/ (CC0). Made mono.
 
+`crash.mp3`: "bicycle crash 2.wav" by bouncyballblue, https://freesound.org/s/534158/ (CC0). `yell.mp3`: "Male_Scream_4.wav" by tonsil5, https://freesound.org/s/416542/ (CC0). Both are the site's own mp3 copies, unchanged.
+
 `tree.mp3`: "Big Tree Fall in Forest" by Kinoton, https://freesound.org/people/Kinoton/sounds/494071/ (CC0). Trimmed, deepened and made louder.
 
 `elephant.mp3`: three elephant calls from files the owner of the game supplied, made mono and evened out. The file names are those of pixabay.com downloads (Pixabay Content License, not CC0); not checked on the site:

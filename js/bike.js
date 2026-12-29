@@ -1,7 +1,7 @@
 // The bicycle: a mountain bike seen from the saddle, input, pedalling and speed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MAX_SPEED, EASY, PEDAL_ACCEL, COAST_DRAG, BRAKE, WHEEL_R, view } from './config.js';
+import { DAY, MAX_SPEED, EASY, PEDAL_ACCEL, COAST_DRAG, BRAKE, WHEEL_R, view } from './config.js';
 import { camera, body, dummy } from './core.js';
 import { makeHand } from './hand.js';
 
@@ -10,7 +10,7 @@ const SEAT = { y: -0.5, z: -0.6 };        // the handlebar, measured from the ey
 const TILT = 0.165;                       // the whole bicycle is leaned up into view, as a wide helmet camera would show it
 const HUB = { y: -0.6, z: -0.5 };         // front axle
 const STEER_TOP = [0, -0.012, 0.05];      // top of the steering tube, just behind the bar
-const WORDS = 'NIGHT BIKE';
+const WORDS = DAY ? 'DAY BIKE' : 'NIGHT BIKE';
 
 // ---------- cockpit (attached to camera) ----------
 export const cockpit = new THREE.Group();

@@ -3,7 +3,7 @@
 // straight up the middle, and at the top a terrace with a small white shrine under the mountain (peak() in js/config.js).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MOBILE, SHRINE_Z, smooth, hill } from './config.js';
+import { MOBILE, SHRINE_Z, smooth, hill, DAY } from './config.js';
 import { scene, dummy } from './core.js';
 import { tex, bole, branchTex, clump } from './assets.js';
 import { clearer, thin } from './dread.js';
@@ -15,7 +15,7 @@ import { SHRINE } from './story.js';
 import { aged } from './age.js';
 
 // ---------- config (metres; x from the road centre, z from SHRINE_Z, + z is towards the rider who is coming) ----------
-const GLOOM = 0.22, CANDLE = 0.14;         // how much of its colour the place keeps, and how strong the candle light is (a road lamp is 1)
+const GLOOM = DAY ? DAY.shrine : 0.22, CANDLE = 0.14;         // how much of its colour the place keeps, and how strong the candle light is (a road lamp is 1)
 const GLOW = 7.5, DOOR = 5, FLAME = 1.5;    // candle light on the shrine itself and on nothing around it, how bright the inside is, and the size of the flames
 const OLD = { // how the years have treated the place (js/age.js)
   wall: { size: 1.1, dirt: 0.85, streaks: 1, moss: 0.65, peel: 0.6, under: [0.2, 0.17, 0.14] }, paint: { size: 0.7, dirt: 0.75, streaks: 0.7, moss: 0.25, peel: 0.55, under: [0.13, 0.105, 0.085] }, wood: { size: 0.8, dirt: 0.75, streaks: 0.9, moss: 0.35, peel: 0.65, under: [0.15, 0.125, 0.1] },

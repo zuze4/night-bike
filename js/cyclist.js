@@ -1,0 +1,143 @@
+// The cyclist who finds the rider at the viewpoint on the morning after (js/wake.js): a man who stands, bends down and holds out a hand, seen from an arm's length.
+// Sculpted in code like the friend (js/friend.js), but finer. His face stays half hidden: dark glasses, and a scarf over nose and mouth. The right hand has no glove.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { MOBILE, smooth } from './config.js';
+import { cone, dist, melt, trace } from './melt.js';
+import { covered, skeletonGlove } from './assets.js';
+import { rod, ball, paint, limb, helmet } from './friend.js';
+
+// ---------- config (metres; x to his right, y up, he faces -z) ----------
+const FINE = MOBILE ? 1.4 : 1;                                 // how coarse the skin is
+const TONE = { skin: 0x84624e, red: 0x855746, nail: 0xa58674, hair: 0x14100d, jersey: 0x64665a, dark: 0x2a2f2e, shorts: 0x1c1d1f, scarf: 0x33383a, glove: 0x1d1e20, sleeve: 0x25282a, sock: 0x5c5f5e, shoe: 0x17181a, sole: 0x55554f, shell: 0x34383a, lens: 0x0c0f11 };
+const LEG = { hip: [0.092, -0.03, 0], thigh: 0.43, shin: 0.425, ankle: 0.098 }, ARM = { at: [0.182, 0.392, 0.005], upper: 0.29, fore: 0.262 }, NECK = [0, 0.475, -0.012];
+const POSE = { // the middle of the hips, how far the back leans, where the hands hang; bent: down over the rider, the left hand on the knee
+  stand: { y: 0.945, z: 0, lean: 0.03, right: [0.285, 0.9, -0.035], left: [-0.285, 0.9, -0.03] },
+  bent: { y: 0.77, z: 0.2, lean: 0.84, right: [0.3, 0.5, -0.4], left: [-0.17, 0.6, -0.2] },
+};
+const FEET = [[0.135, -0.13], [-0.135, 0.13]];                  // right, left: metres to the side and back
+
+// ---------- shapes ----------
+const V = (x, y, z) => new THREE.Vector3(x, y, z), DOWN = V(0, -1, 0), c = new THREE.Color(), n = V(0, 0, 0), mix = (a, b, k) => a + (b - a) * k;
+function skin(field, low, high, cell, tone, hollow = 0.012) { // a smooth surface over a distance field, darker where it is hollow. tone(x, y, z, normal) answers with a colour
+  const { pos, index } = trace(field, low, high, cell), nor = new Float32Array(pos.length), col = new Float32Array(pos.length), e = cell * 0.5;
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2]; n.set(field(x + e, y, z) - field(x - e, y, z), field(x, y + e, z) - field(x, y - e, z), field(x, y, z + e) - field(x, y, z - e)).normalize().toArray(nor, i);
+    const open = Math.min(1, Math.max(0, field(x + n.x * hollow, y + n.y * hollow, z + n.z * hollow) / hollow)); c.setHex(tone(x, y, z, n)).multiplyScalar(0.42 + 0.58 * open).toArray(col, i);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(index); return g;
+}
+const folds = (x, y, z) => 0.0045 * Math.sin(y * 52 + Math.sin(x * 19) * 2.2 + z * 22) * Math.sin(x * 15 - y * 9 + 1.3) + 0.0016 * Math.sin(y * 105 - z * 60 + x * 35);
+
+function torso() { // from the waist (0) to the collar
+  const p = []; for (const s of [-1, 1]) p.push(
+    cone([s * 0.05, -0.06, 0.0], [s * 0.056, 0.14, -0.008], 0.1, 0.098), cone([s * 0.056, 0.14, 0], [s * 0.075, 0.32, 0.006], 0.1, 0.105), cone([s * 0.055, 0.29, -0.055], [s * 0.075, 0.325, -0.045], 0.062, 0.06),
+    cone([s * 0.08, 0.385, 0.008], [s * 0.168, 0.39, 0.006], 0.068, 0.062), cone([s * 0.17, 0.39, 0.005], [s * 0.2, 0.335, 0.004], 0.061, 0.056));
+  p.push(cone([0, 0.4, 0.012], [0, 0.462, -0.004], 0.075, 0.058)); for (const x of [-0.06, 0, 0.06]) p.push(cone([x, 0.02, 0.1], [x, 0.085, 0.098], 0.03, 0.027)); // the collar, and the pockets at the back
+  const field = (x, y, z) => { let d = 9; for (const q of p) d = melt(d, dist(q, x, y, z), 0.05); return d < 0.05 ? d + folds(x, y, z) + (Math.abs(x) < 0.004 && z < 0 ? 0.002 : 0) : d; };
+  return skin(field, [-0.29, -0.18, -0.17], [0.29, 0.54, 0.17], 0.0095 * FINE, (x, y, z) => Math.abs(x) < 0.005 && z < 0 ? TONE.dark : y > 0.448 || Math.abs(y - 0.225 - 0.25 * Math.abs(x)) < 0.012 ? TONE.dark : Math.abs(x) > 0.152 && y < 0.31 ? TONE.dark : TONE.jersey, 0.03);
+}
+function hips() { // from the waist down into the legs of the shorts
+  const p = []; for (const s of [-1, 1]) p.push(cone([s * 0.055, 0.03, 0.006], [s * 0.07, -0.02, 0.016], 0.094, 0.1), cone([s * 0.082, -0.03, 0.01], [s * 0.095, -0.12, -0.004], 0.092, 0.084));
+  return skin((x, y, z) => { let d = 9; for (const q of p) d = melt(d, dist(q, x, y, z), 0.035); return d + 0.5 * folds(x, y, z); }, [-0.2, -0.22, -0.13], [0.2, 0.14, 0.14], 0.01 * FINE, () => TONE.shorts, 0.03);
+}
+function head() { // from the bottom of the neck
+  const bare = [], hair = [], scarf = [], both = (list, a, b, ra, rb) => { for (const s of [-1, 1]) list.push(cone([s * a[0], a[1], a[2]], [s * b[0], b[1], b[2]], ra, rb)); };
+  bare.push(cone([0, 0.185, 0.03], [0, 0.18, -0.02], 0.082, 0.078), cone([0, 0.128, -0.101], [0, 0.094, -0.113], 0.008, 0.0105));
+  both(bare, [0.03, 0.175, -0.05], [0.026, 0.19, -0.045], 0.048, 0.046); both(bare, [0.043, 0.112, -0.06], [0.052, 0.12, -0.03], 0.029, 0.03); both(bare, [0.009, 0.09, -0.108], [0.01, 0.092, -0.1], 0.0075, 0.008);
+  both(bare, [0.03, 0.147, -0.092], [0.046, 0.146, -0.078], 0.0105, 0.01); both(bare, [0.079, 0.125, 0.006], [0.077, 0.088, -0.002], 0.0125, 0.0085); both(bare, [0.052, 0.06, -0.035], [0.02, 0.035, -0.075], 0.028, 0.024);
+  hair.push(cone([0, 0.175, 0.045], [0, 0.1, 0.045], 0.076, 0.054)); both(hair, [0.068, 0.15, 0.0], [0.069, 0.125, 0.006], 0.014, 0.011);
+  scarf.push(cone([0, 0.118, -0.102], [0, 0.092, -0.113], 0.011, 0.0145), cone([0, 0.082, -0.098], [0, 0.03, -0.072], 0.028, 0.03), cone([0, -0.03, 0.006], [0, 0.07, -0.008], 0.062, 0.062)); both(scarf, [0.056, 0.082, -0.028], [0.02, 0.05, -0.078], 0.032, 0.03); both(scarf, [0.053, 0.056, -0.03], [0.021, 0.034, -0.077], 0.0345, 0.031); both(scarf, [0.05, 0.075, 0.0], [0.045, 0.02, 0.005], 0.034, 0.034);
+  const near = (list, k, x, y, z) => { let d = 9; for (const q of list) d = melt(d, dist(q, x, y, z), k); return d; }, cloth = (x, y, z) => { const top = y - 0.104 + 0.16 * Math.max(0, z + 0.06) - 0.35 * Math.max(0, -z - 0.095); return Math.max(near(scarf, 0.03, x, y, z) - 0.002 + 0.0016 * Math.sin(y * 190 + x * 40 * Math.sin(y * 30) + z * 60), top); }; // the scarf ends on the ridge of the nose
+  const field = (x, y, z) => Math.min(melt(near(bare, 0.016, x, y, z), near(hair, 0.02, x, y, z) + 0.0012 * Math.sin(x * 420) * Math.sin(y * 390 + z * 300), 0.004), cloth(x, y, z));
+  return skin(field, [-0.11, -0.1, -0.155], [0.11, 0.285, 0.14], 0.0046 * FINE, (x, y, z) => { const f = near(bare, 0.016, x, y, z), h = near(hair, 0.02, x, y, z), s = cloth(x, y, z); return s < Math.min(f, h) + 0.0006 ? TONE.scarf : h < f + 0.001 ? TONE.hair : y > 0.15 && y < 0.164 && z < -0.06 && Math.abs(x) > 0.016 && Math.abs(x) < 0.058 ? TONE.hair : Math.abs(x) > 0.078 ? TONE.red : TONE.skin; });
+}
+function glasses() { // one wide dark lens; the pale sky lies on its upper half
+  const g = new THREE.CylinderGeometry(0.0835, 0.0795, 0.05, 40, 8, true, Math.PI - 1.02, 2.04), p = g.attributes.position, sky = new THREE.Color(0x9fb0b6), col = [];
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), a = Math.abs(x) / 0.07, low = y < 0 ? smooth(0.32, 0.02, a) * 0.016 : 0; c.setHex(TONE.lens).lerp(sky, 0.62 * smooth(-0.006, 0.024, y + 0.006 * Math.sin(x * 55)) * (1 - 0.5 * a)); col.push(c.r, c.g, c.b); p.setXYZ(i, x * 0.97, 0.13 + y * (1 - 0.35 * a * a) + low, p.getZ(i) * 1.12 - 0.026); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const lens = g.toNonIndexed(); lens.deleteAttribute('uv');
+  const parts = [lens]; for (const s of [-1, 1]) parts.push(rod([s * 0.068, 0.142, -0.075], [s * 0.082, 0.136, 0.01], 0.0032, TONE.dark, 0.0026, 6)); parts.push(rod([-0.05, 0.154, -0.103], [0.05, 0.154, -0.103], 0.0028, TONE.dark, 0.0028, 6));
+  return mergeGeometries(parts);
+}
+
+// A right hand. The forearm comes down along y to the wrist at 0, the fingers point to -y, the palm looks to -z and the thumb to x. grip: 0 held out open, 1 closed round a wrist.
+const FINGER = [[0.031, 0.0092, [0.043, 0.027, 0.022]], [0.0105, 0.0095, [0.047, 0.03, 0.023]], [-0.0105, 0.009, [0.044, 0.028, 0.022]], [-0.03, 0.008, [0.035, 0.022, 0.019]]];
+function handForm(grip) {
+  const fingers = [], palm = [], tips = [], lines = [];
+  FINGER.forEach(([x, r, long], i) => {
+    let at = [x, -0.094 + 0.006 * Math.abs(i - 1.2), 0.002]; const spread = (1.4 - i) * 0.075 * (1 - grip), bends = [mix(0.16, 1.0, grip) + 0.05 * i, mix(0.24, 1.0, grip), mix(0.2, 0.62, grip)]; let a = 0; const f = [];
+    palm.push(cone([x * 0.62, -0.008, 0], at, 0.0135, r + 0.0022)); const wrist = [x * 0.62, -0.012, 0.0125], first = [at[0], at[1], at[2] + r + 0.002]; lines.push([wrist, first]);
+    long.forEach((l, j) => { a += bends[j]; const to = [at[0] + spread * l, at[1] - Math.cos(a) * l, at[2] - Math.sin(a) * l]; f.push(cone(at, to, r * (1 - 0.07 * j), r * (0.93 - 0.08 * j))); const out = r * (0.97 - 0.07 * j), up = p => [p[0], p[1] - Math.sin(a) * out, p[2] + Math.cos(a) * out]; lines.push([up(at), up(to)]); at = to; });
+    tips.push([at[0], at[1] - Math.sin(a) * r * 0.75 + Math.cos(a) * 0.001, at[2] + Math.cos(a) * r * 0.75, r]); fingers.push(f);
+  });
+  const T = [[0.02, -0.022, -0.012], [mix(0.05, 0.04, grip), mix(-0.054, -0.056, grip), mix(-0.03, -0.045, grip)], [mix(0.066, 0.034, grip), mix(-0.083, -0.076, grip), mix(-0.041, -0.074, grip)], [mix(0.073, 0.014, grip), mix(-0.107, -0.084, grip), mix(-0.049, -0.094, grip)]], thumb = [cone(T[0], T[1], 0.0165, 0.0125), cone(T[1], T[2], 0.0118, 0.0105), cone(T[2], T[3], 0.0105, 0.0085)];
+  for (let j = 0; j < 3; j++) lines.push([T[j], T[j + 1]].map(p => [p[0] + 0.010, p[1] + 0.003, p[2] + 0.004]));
+  tips.push([T[3][0] + 0.007, T[3][1], T[3][2] + 0.003, 0.009]);
+  palm.push(cone([0.021, -0.028, -0.01], [0.03, -0.055, -0.016], 0.0165, 0.0165), cone([-0.022, -0.03, -0.008], [-0.027, -0.068, -0.009], 0.0155, 0.014)); for (const s of [-1, 1]) palm.push(cone([s * 0.0125, 0.055, 0], [s * 0.0125, -0.006, 0], 0.0212, 0.0195));
+  const field = (x, y, z) => { let p = 9, f = 9; for (const q of palm) p = melt(p, dist(q, x, y, z), 0.012); for (const g of fingers) { let d = 9; for (const q of g) d = melt(d, dist(q, x, y, z), 0.003); f = melt(f, d, 0.0012); } let t = 9; for (const q of thumb) t = melt(t, dist(q, x, y, z), 0.005); return melt(melt(p, f, 0.008), t, 0.011); };
+  return { field, tips, lines };
+}
+const LOW = [-0.062, -0.232, -0.142], HIGH = [0.096, 0.075, 0.034];
+function bareHand(grip) {
+  const { field, tips } = handForm(grip);
+  return skin((x, y, z) => field(x, y, z) + (z > 0 ? 0.0006 * Math.sin(x * 210) * Math.sin(y * 60 + 1) : 0), LOW, HIGH, 0.0031 * FINE, (x, y, z, m) => { for (const t of tips) if (Math.hypot(x - t[0], y - t[1], z - t[2]) < t[3] * 0.62) return TONE.nail; return m.z < -0.35 || y < -0.13 ? TONE.red : TONE.skin; }, 0.007);
+}
+export function gloved(grip, plain = false) { // the same hand in a riding glove; plain: his own, otherwise the rider's, with the red bones on it
+  const { field, lines } = handForm(grip), f = (x, y, z) => field(x, y, z) - 0.0018 - (y > 0.018 && y < 0.05 ? 0.0032 : 0);
+  const g = skin(f, LOW, HIGH, 0.0031 * FINE, (x, y) => y > 0.018 ? 0x151517 : plain ? TONE.glove : 0x2b2b2d, 0.007); if (plain) return g;
+  const at = p => V(...p), bones = lines.map(([a, b]) => { const p = at(a).lerp(at(b), 0.13), q = at(a).lerp(at(b), 0.87), m = p.clone().lerp(q, 0.5); for (const w of [p, q, m]) for (let i = 0; i < 3; i++) { const e = 0.0008, d = f(w.x, w.y, w.z); n.set(f(w.x + e, w.y, w.z) - f(w.x - e, w.y, w.z), f(w.x, w.y + e, w.z) - f(w.x, w.y - e, w.z), f(w.x, w.y, w.z + e) - f(w.x, w.y, w.z - e)).normalize(); w.addScaledVector(n, -d); } return [p, q, m]; });
+  return { geometry: g, bones };
+}
+export const standard = (roughness, o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness, ...o });
+
+// ---------- build ----------
+export const GRIPS = [0, 0.5, 1];                              // the hand is made three times, from open to closed
+export const pickGrip = (hands, grip) => { const k = Math.round(grip * (hands.length - 1)); for (let i = 0; i < hands.length; i++) hands[i].visible = i === k; };
+export const shade = () => { const w = 64, k = document.createElement('canvas'); k.width = k.height = w; const g = k.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(0.5, 'rgba(0,0,0,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(k), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, opacity: 0.55 }); }; // the soft dark under what stands on the ground
+export function buildCyclist() {
+  const g = new THREE.Group(), trunk = new THREE.Group(), pelvis = new THREE.Group(), skull = new THREE.Group(), cloth = covered(standard(0.85), 'cloth'), flesh = standard(0.55), dull = standard(0.6), add = (to, geo, mat) => { const m = new THREE.Mesh(geo, mat); to.add(m); return m; };
+  g.rotation.order = skull.rotation.order = 'YXZ'; g.add(pelvis); pelvis.add(trunk); trunk.position.y = 0.055;
+  add(pelvis, hips(), cloth); add(trunk, torso(), cloth); trunk.add(skull); skull.position.set(...NECK); add(skull, head(), flesh); add(skull, glasses(), standard(0.12, { metalness: 0.1, side: THREE.DoubleSide }));
+  const hat = add(skull, helmet(TONE.shell), standard(0.4, { side: THREE.DoubleSide })); hat.position.set(0, 0.192, -0.004); hat.rotation.x = -0.05; hat.scale.setScalar(1.02);
+  const strap = add(skull, mergeGeometries([-1, 1].flatMap(s => [rod([s * 0.09, 0.19, -0.03], [s * 0.079, 0.075, -0.018], 0.004, TONE.dark), rod([s * 0.09, 0.19, 0.05], [s * 0.079, 0.075, -0.018], 0.004, TONE.dark), rod([s * 0.079, 0.075, -0.018], [s * 0.035, 0.012, -0.058], 0.004, TONE.dark)])), dull); strap.name = 'strap';
+  const thigh = mergeGeometries([limb(LEG.thigh, k => k < 0.74 ? [mix(0.093, 0.071, k / 0.74) + 0.004 * smooth(0.62, 0.74, k), 0, k > 0.715 ? 0x303335 : TONE.shorts, 0.002] : [mix(0.062, 0.054, (k - 0.74) / 0.26), 0, TONE.sleeve]), ball(0, -LEG.thigh, -0.004, 0.0535, TONE.sleeve)]);
+  const shin = mergeGeometries([limb(LEG.shin, k => { const sock = k > 0.8; return [mix(0.05, 0.034, smooth(0.1, 0.8, k)) + (sock ? 0.003 : 0), 0.03 * Math.exp(-(((k - 0.29) / 0.2) ** 2)), sock ? TONE.sock : TONE.sleeve]; }), ball(0, -LEG.shin, 0, 0.037, TONE.sock)]);
+  const shoe = mergeGeometries([ball(0, -0.042, 0.014, 0.043, TONE.shoe, 0.86, 1.05, 1.05), ball(0, -0.056, -0.078, 0.051, TONE.shoe, 0.92, 0.66, 1.65), ball(0, -0.026, -0.032, 0.039, TONE.shoe, 0.85, 0.8, 1.4), ball(0, -0.081, -0.05, 0.05, TONE.sole, 0.9, 0.3, 2.55)]);
+  const upper = limb(ARM.upper, k => k < 0.66 ? [mix(0.057, 0.05, k / 0.66) + 0.003 * smooth(0.5, 0.66, k), 0, k > 0.62 ? TONE.dark : TONE.jersey, 0.002] : [mix(0.043, 0.039, (k - 0.66) / 0.34), 0, TONE.sleeve]), fore = mergeGeometries([ball(0, 0, 0, 0.0393, TONE.sleeve), limb(ARM.fore, k => [mix(0.039, 0.0285, smooth(0.15, 1, k)) + 0.004 * Math.exp(-(((k - 0.2) / 0.16) ** 2)), 0, TONE.sleeve, 0.0009])]); // sun sleeves on arms and legs
+  const man = { group: g, pelvis, trunk, skull, legs: [], arms: [], k: 0, reach: 0, grip: 0, look: { yaw: 0, pitch: 0, tilt: 0 }, hand: V(0, 0, 0), axis: V(0, 1, 0), thumb: V(0, 1, 0), hold: 0, step: 0 };
+  for (const s of [1, -1]) {
+    man.legs.push({ s, thigh: add(g, thigh, cloth), shin: add(g, shin, flesh), shoe: add(g, shoe, dull) });
+    const wrist = new THREE.Group(); g.add(wrist); const hands = s > 0 ? GRIPS.map(k => add(wrist, bareHand(k), flesh)) : [add(wrist, gloved(0.42, true), standard(0.7))]; if (s < 0) wrist.scale.x = -1;
+    man.arms.push({ s, upper: add(g, upper, cloth), fore: add(g, fore, flesh), wrist, hands });
+  }
+  const dark = shade(), under = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.0).rotateX(-Math.PI / 2), dark); under.position.y = 0.012; under.renderOrder = 1; g.add(under);
+  const mats = new Set(); g.traverse(o => { o.frustumCulled = false; if (o.material && o.material !== dark) mats.add(o.material); }); man.mats = [...mats]; g.visible = false; pose(man, 0); return man; // mats: to stand in the light or against it
+}
+
+// ---------- pose ----------
+const a = V(0, 0, 0), b = V(0, 0, 0), mid = V(0, 0, 0), way = V(0, 0, 0), pole = V(0, 0, 0), M = new THREE.Matrix4(), X = V(0, 0, 0), Y = V(0, 0, 0), Z = V(0, 0, 0), S = V(0, 0, 0), q = new THREE.Quaternion();
+const bone = (m, from, to) => { m.position.copy(from); m.quaternion.setFromUnitVectors(DOWN, way.copy(to).sub(from).normalize()); };
+function bend(from, to, la, lb, out) { // the knee or elbow between two joints, on the side of `out`; pulls `to` in when it is out of reach
+  way.copy(to).sub(from); const far = Math.min(la + lb - 0.004, way.length()); way.normalize(); to.copy(from).addScaledVector(way, far);
+  const k = (la * la - lb * lb + far * far) / (2 * far), h = Math.sqrt(Math.max(0, la * la - k * k)); pole.copy(out).addScaledVector(way, -out.dot(way)).normalize();
+  return mid.copy(from).addScaledVector(way, k).addScaledVector(pole, h);
+}
+export const turnHand = (o, y, thumb) => { Y.copy(y).normalize(); X.copy(thumb).addScaledVector(Y, -thumb.dot(Y)).normalize(); Z.crossVectors(X, Y); M.makeBasis(X, Y, Z); o.quaternion.setFromRotationMatrix(M); }; // y: from the wrist to the elbow
+const KNEE = V(0, 0, 0), HANG = V(0, 0, 0);
+export function shoulder(man, i, out) { const s = man.arms[i].s; out.set(s * ARM.at[0], ARM.at[1], ARM.at[2]).applyQuaternion(man.trunk.quaternion).add(man.trunk.position); return out.add(man.pelvis.position); } // in his own space
+export function pose(man, t) { // k: 0 upright, 1 bent down; reach: how far the right hand has gone from where it hangs to `hand` (his own space); hold: how far it is turned to `axis` and `thumb`
+  const k = man.k, A = POSE.stand, B = POSE.bent, breath = Math.sin(t * 1.5), sway = 0.006 * Math.sin(t * 0.7);
+  man.pelvis.position.set(sway, mix(A.y, B.y, k), mix(A.z, B.z, k)); man.trunk.rotation.set(-mix(A.lean, B.lean, k) - 0.006 * breath, man.look.yaw * 0.18, -sway * 1.5); man.pelvis.rotation.x = 0;
+  man.skull.rotation.set(man.look.pitch + mix(0, 0.22, k) + 0.012 * Math.sin(t * 0.9), man.look.yaw * 0.82 + 0.02 * Math.sin(t * 0.43), man.look.tilt);
+  man.legs.forEach((l, i) => {
+    const lift = man.step * (i ? Math.max(0, Math.sin(man.stride)) : Math.max(0, -Math.sin(man.stride))) || 0; a.set(l.s * LEG.hip[0], LEG.hip[1], LEG.hip[2]).add(man.pelvis.position); b.set(FEET[i][0], LEG.ankle + 0.07 * lift, FEET[i][1] + 0.05 * lift);
+    bend(a, b, LEG.thigh, LEG.shin, KNEE.set(l.s * 0.25, 0.1, -1)); bone(l.thigh, a, mid); bone(l.shin, mid, b); l.shoe.position.copy(b); l.shoe.rotation.set(-0.3 * lift, -l.s * 0.2, 0);
+  });
+  man.arms.forEach((l, i) => {
+    const hang = i ? A.left : A.right, down = i ? B.left : B.right; shoulder(man, i, S); b.set(mix(hang[0], down[0], k), mix(hang[1], down[1], k) + 0.004 * breath, mix(hang[2], down[2], k)); if (!i) b.lerp(man.hand, man.reach);
+    bend(S, b, ARM.upper, ARM.fore, HANG.set(l.s * 0.5, -0.5, 0.75)); bone(l.upper, S, mid); bone(l.fore, mid, b);
+    l.wrist.position.copy(b); way.copy(mid).sub(b).normalize(); turnHand(l.wrist, way, HANG.set(-l.s * (1 - man.reach * (i ? 0 : 1)) * 0.6, i ? 0 : man.reach * 0.9, -1)); if (l.s < 0) l.wrist.rotateY(Math.PI);
+    if (!i && man.hold > 0) { q.copy(l.wrist.quaternion); turnHand(l.wrist, man.axis, man.thumb); l.wrist.quaternion.slerp(q, 1 - man.hold); }
+  });
+  pickGrip(man.arms[0].hands, man.grip);
+}

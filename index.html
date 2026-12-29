@@ -46,6 +46,7 @@
   /* the menu has a picture of its own: a helmet and gloves left lying on the road, with fog drifting over it (painted by design/menu.js and by drift() below) */
   #title .drift{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;-webkit-mask:linear-gradient(transparent 4%,#000 24%,#000 58%,transparent 92%);mask:linear-gradient(transparent 4%,#000 24%,#000 58%,transparent 92%)}
   .drift i{position:absolute;top:0;left:0;height:100%;width:400%;background-size:50% 100%;animation:fogdrift 95s linear infinite;opacity:.5}
+  .drift i{-webkit-mask:linear-gradient(transparent,#000 30%);mask:linear-gradient(transparent,#000 30%)} /* no edge where the second layer begins */
   .drift i+i{top:18%;animation-duration:150s;animation-direction:reverse;opacity:.4}
   @keyframes fogdrift{to{transform:translateX(-50%)}}
   #title.loading .drift{display:none}
@@ -62,6 +63,27 @@
     #title:not(.reading){padding-left:84px}
     #title:not(.reading) #credit{left:auto;right:24px;text-align:right}
   }
+  /* the film: eyelids, what is said, black bars */
+  #lids,#bars{display:none;position:fixed;inset:0;pointer-events:none}
+  body.film #lids,body.film #bars{display:block}
+  #lids{background:radial-gradient(ellipse 110% calc(var(--k,0)*62%) at 50% 50%,transparent 62%,#000 100%)}
+  #lids.shut{background:#000} #lids.open{visibility:hidden}
+  #bars{border:solid #000;border-width:7.5vh 0;border-width:min(7.5vh,46px) 0;box-sizing:border-box}
+  body.film .hud:not(#home),body.film #bell{display:none!important}
+  #talk{position:fixed;left:0;right:0;bottom:calc(min(7.5vh,46px) + 18px + env(safe-area-inset-bottom));z-index:1;padding:0 24px;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s}
+  #talk.show{opacity:1}
+  #talk b{display:block;font:700 15px/1.5 system-ui,sans-serif;color:#f2c84f;text-shadow:0 0 4px #000,0 1px 8px #000}
+  #talk span{display:inline-block;max-width:30em;font:600 clamp(19px,2.7vw,24px)/1.6 system-ui,sans-serif;color:#fff;text-shadow:0 0 4px #000,0 0 3px #000,0 1px 12px rgba(0,0,0,.9);text-wrap:balance}
+  #talk i{display:block;width:0;height:0;margin:6px auto 0;border:6px solid transparent;border-top:8px solid #fff;border-bottom:0;opacity:.75}
+  body.film.offer #talk{bottom:calc(6vh + 84px + env(safe-area-inset-bottom))} body.film.offer #talk i{display:none}
+  @media (min-aspect-ratio:1/1),(min-width:600px){body.film.offer #talk{bottom:calc(min(7.5vh,46px) + 18px)} body.film #step{left:auto;right:7%;bottom:44%;transform:none}} /* beside his hand, not over it */
+  #skip{display:none;position:fixed;right:14px;top:14px;z-index:1;min-height:44px;padding:0 18px;border:1px solid rgba(200,212,214,.5);border-radius:22px;background:rgba(28,34,36,.6);color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer}
+  body.film #title.gone ~ #skip{display:block}
+  body.over #skip,body.over #home{display:none!important}
+  #skip:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  #card{display:none;position:fixed;left:24px;right:24px;top:40%;text-align:center;color:#e9ecea;font:700 clamp(22px,4vw,32px)/1.5 system-ui,sans-serif}
+  #card small{display:block;font:500 17px/1.6 system-ui,sans-serif;color:#b8c0c0}
+  body.over #card{display:block}
   @media (min-width:1000px){#title::after{-webkit-mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}}
   #title:not(.gone) ~ #sound{top:14px}
   #title:not(.gone) ~ .hud,body.end .hud,body.end #bell{display:none}
@@ -126,20 +148,69 @@
   html.full body{width:100%;height:100%}
   html.full canvas,html.full #title::after{-webkit-mask:none;mask:none}
   @media (min-width:1200px) and (min-height:640px){html.full :is(.hud,.round:not(.hud),.cover,#hint,#step,#steady){zoom:1.35}}
+  /* by daylight: words that can be read against a pale sky, and nothing of it shows round the menu */
+  /* the menu by daylight: a misty morning at the gate (design/menu.js), the friend waiting; dark ink on the mist, and the yellow of the road line for the one thing to press */
+  html.day{--ink:#16231f;--soft:#2f3f3a;--mist:206,214,213;--line:#f2c84f}
+  html.day canvas,html.day #title::after{-webkit-mask:none;mask:none}
+  html.day #title{background:rgb(185,195,197);color:var(--ink)}
+  html.day #title::before{background:rgb(190,200,201)}
+  html.day #title::after{background:linear-gradient(transparent 50%,rgba(var(--mist),.86) 64%,rgba(var(--mist),.95)),#b9c3c5 url(assets/menu-day-tall.webp) 45% 50%/cover;transform-origin:58% 45%}
+  html.day #title.reading::after{filter:blur(3px)}
+  html.day .drift{opacity:.55}
+  html.day #title h1{width:min(330px,74vw);margin:0;padding:0;background:none;filter:none;animation:none;-webkit-mask:none;mask:none;line-height:0}
+  html.day #title h1 svg{display:block;width:100%;height:auto;overflow:visible;fill:none;stroke:var(--ink);stroke-width:17;stroke-linecap:round;stroke-linejoin:round}
+  html.day #title.reading h1{width:min(240px,60vw)}
+  html.day #title p{color:var(--ink);font-weight:600}
+  html.day #title small{color:var(--soft);opacity:1}
+  html.day #title #warn{color:var(--soft)} html.day #warn b{color:#9c1710}
+  html.day #stamp{color:#b3170f;border-color:#b3170f;outline-color:#b3170f}
+  html.day #credit{color:var(--soft)}
+  html.day #title button{border-color:rgba(22,35,31,.45);background:rgba(240,244,243,.72);color:var(--ink)}
+  html.day #title #start,html.day #title #fold{border-color:var(--line);background:var(--line);color:var(--ink)}
+  html.day #title #start:hover,html.day #title #fold:hover{background:#ffd968}
+  html.day #quality{border-color:rgba(22,35,31,.4);background:rgba(240,244,243,.6)}
+  html.day #title #quality button{color:var(--soft);background:none}
+  html.day #title #quality button[aria-pressed=true]{background:var(--ink);color:#fff}
+  html.day #title button:focus-visible{outline-color:var(--ink)}
+  html.day #load i{background:rgba(22,35,31,.18)} html.day #load i::after{background:var(--ink);box-shadow:none}
+  html.day #load b{opacity:1}
+  html.day #paper{box-shadow:none;background-color:#d9d0b8}
+  @media (min-aspect-ratio:1/1),(min-width:600px){
+    html.day #title::after{background:linear-gradient(90deg,rgba(var(--mist),.93),rgba(var(--mist),.84) 30%,transparent 56%),#b9c3c5 url(assets/menu-day-wide.webp) 50% 50%/cover}
+    html.day #title.reading::after{background:#b9c3c5 url(assets/menu-day-wide.webp) 50% 50%/cover}
+  }
+  @media (max-height:520px){html.day #title h1{width:230px}}
+  @media (max-width:599px) and (max-aspect-ratio:1/1){html.day #title{padding-top:66px;gap:8px}html.day #title small{line-height:1.5}html.day #title h1{width:min(280px,72vw)}html.day #stamp{margin:0;font-size:17px;border-width:3px;outline-offset:-6px}}
+  #quality{flex:none}
+  @media (min-width:600px) and (max-width:925px) and (min-height:521px){ /* the 16:9 picture is low although the window is high */
+    #title:not(.reading){gap:5px;padding-bottom:42px;padding-left:76px}#title:not(.reading) #credit{left:76px}#title:not(.reading) h1{font-size:56px}html.day #title:not(.reading) h1{width:230px}#title small{line-height:1.45}#title:not(.reading) #act{height:44px;margin:4px 0 6px}#title #start{padding:8px 30px}
+    #stamp{position:absolute;left:350px;top:18px;margin:0;font-size:20px;border-width:3px;outline-offset:-6px}
+  }
+  @media (min-aspect-ratio:1/1) and (max-height:480px){html.day #title:not(.reading)::after{background:linear-gradient(90deg,rgba(var(--mist),.95),rgba(var(--mist),.88) 44%,transparent 66%),#b9c3c5 url(assets/menu-day-wide.webp) 50% 50%/cover}html.day #title:not(.reading) #credit{color:#f2f6f4;text-shadow:0 0 4px #16231f,0 1px 6px #16231f}}
+  html.day .hud:not(.round){text-shadow:0 0 3px rgba(0,0,0,.75),0 1px 8px rgba(0,0,0,.6)}
+  html.day #tired i{background:rgba(20,28,32,.45)}
   .round:active{transform:scale(.92)}
   #sound{top:84px;left:14px;width:44px;height:44px;font-size:20px;z-index:3}
   #home{top:140px;left:14px;min-width:44px;height:44px;border-radius:22px;z-index:1;display:flex;align-items:center;justify-content:center;font:700 15px system-ui,sans-serif}
   #home svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-  body.end #home,#home span{display:none}
+  body.end #home,body.end #navibtn,#home span{display:none}
   #home.sure{background:rgba(110,10,7,.88);padding:0 16px 0 12px;gap:8px}
   #home.sure span{display:inline}
+  #navibtn{top:252px;left:14px;width:44px;height:44px;z-index:1;display:flex;align-items:center;justify-content:center}
+  #navibtn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+  #navibtn[aria-pressed=true]{background:rgba(207,216,216,.88);color:#10181b}
+  #navibtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  #navi{position:fixed;top:84px;right:16px;width:132px;height:172px;border-radius:10px;overflow:hidden;opacity:.88;pointer-events:none}
+  #navi[hidden]{display:none} #navi canvas{position:absolute;inset:0;width:100%;height:100%}
+  @media (max-width:599px){#navi{width:112px;height:160px}}
+  @media (max-height:420px){#navi{height:138px;width:116px} #navibtn{top:14px;left:112px}}
   #home:focus-visible{outline:2px solid #fff;outline-offset:2px}
   #bell{right:16px;bottom:calc(150px + env(safe-area-inset-bottom));width:60px;height:60px;font-size:28px}
 </style>
 </head>
 <body>
 <div id="title" class="cover panel loading reading"><div class="drift"><i></i><i></i></div>
-  <h1>Night Bike</h1>
+  <h1>Day Bike</h1>
   <div id="stamp"></div>
   <article id="paper"><h2><a target="_blank" rel="noopener"></a></h2><p></p></article>
   <p></p>
@@ -154,7 +225,11 @@
 <div id="tired" class="hud">ความเหนื่อย<i></i></div>
 <button id="home" class="round hud" aria-label="กลับหน้าแรก"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.6h4.6"/></svg><span>กลับหน้าแรก?</span></button>
 <button id="full" class="round" aria-label="เต็มจอ" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="more" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="less" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
+<div id="lids"></div><div id="bars"></div>
 <div id="sub"></div>
+<div id="talk" role="status"><b></b><span></span><i></i></div>
+<div id="card"></div>
+<button id="skip">ข้าม</button>
 <div id="hint" role="status"></div>
 <button id="step"></button>
 <button id="steady" aria-label="ทรงตัว"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="left" cx="50" cy="50" r="46" pathLength="100"/></svg><b>ทรงตัว</b><small>Space</small></button>
@@ -167,13 +242,20 @@
 } }
 </script>
 <script type="module">
-import { TITLE, PAPER, READY } from './js/story.js';
+import { TITLE as DAY_TITLE, NIGHT_TITLE, PAPER, READY } from './js/story.js';
 import { progress } from './js/load.js';
 
 // ---------- title and loading ----------
 const $ = id => document.getElementById(id), title = $('title'), bar = $('load'), wait = ms => new Promise(r => setTimeout(r, ms));
+document.documentElement.classList.toggle('day', false);
+const TITLE = document.documentElement.classList.contains('day') ? DAY_TITLE : NIGHT_TITLE;
 document.title = document.querySelector('#title h1').textContent = TITLE.name;
+if (document.documentElement.classList.contains('day')) { // the name, drawn in strokes: [across, letter]
+  const LETTERS = [[0, 'M0 0V100H18Q46 100 46 72V28Q46 0 18 0Z'], [70, 'M0 100L27 0L54 100M10 66H44'], [140, 'M0 0L26 48L52 0M26 48V100'], [240, 'M0 0V100H24Q48 100 48 74Q48 48 24 48H0M20 48Q43 48 43 24Q43 0 20 0H0'], [320, 'M0 0V100'], [352, 'M0 0V100M46 0L0 56M16 40L50 100'], [430, 'M44 0H0V100H44M0 49H36']];
+  document.querySelector('#title h1').innerHTML = `<svg viewBox="-9 -9 492 118" role="img" aria-label="${TITLE.name}">${LETTERS.map(([x, d]) => `<path transform="translate(${x})" d="${d}"/>`).join('')}</svg>`;
+}
 document.querySelector('#title > p').textContent = TITLE.line;
+if (document.documentElement.classList.contains('day') && !new URLSearchParams(location.search).has('start')) { document.querySelector('#title > small').innerHTML = 'แตะเพื่ออ่านบทพูดต่อ หรือใช้ Space<br>แนะนำให้ใส่หูฟัง'; $('start').textContent = 'เริ่มเล่น'; } // the film comes first; riding is not told of until there is riding
 $('credit').textContent = TITLE.credit; $('stamp').textContent = TITLE.stamp;
 Object.assign(document.querySelector('#paper a'), { textContent: PAPER.title, href: PAPER.link });
 document.querySelector('#paper p').textContent = PAPER.text;
@@ -209,7 +291,7 @@ function drift() { // fog as a picture that repeats sideways
   g.putImageData(im, 0, 0); c.toBlob(b => { const url = `url(${URL.createObjectURL(b)})`; for (const i of document.querySelectorAll('.drift i')) i.style.backgroundImage = url; });
 }
 drift();
-const art = new Image(); art.src = matchMedia('(min-aspect-ratio:1/1)').matches ? 'assets/menu-wide.webp' : 'assets/menu-tall.webp';
+const art = new Image(); art.src = `assets/menu-${document.documentElement.classList.contains('day') ? 'day-' : ''}${matchMedia('(min-aspect-ratio:1/1),(min-width:600px)').matches ? 'wide' : 'tall'}.webp`;
 let shownDone = 0;
 let word = -1, wordAt = -1e9;
 const nextWord = () => { // each stays long enough to be read, however fast or slow the loading is
@@ -239,7 +321,7 @@ pick(quality);
 // ---------- HUD ----------
 const sub = $('sub'), hintBox = $('hint'), $spd = $('spd'), $rem = $('rem');
 const $tired = document.querySelector('#tired i');
-let subTimer, shownSpeed = -1, shownDist = -1, shownTired = -1;
+let subTimer, shownSpeed = -1, shownDist = -1, shownTired = -1, shownLids = -1;
 const hud = {
   say(text, ms = 2200) {
     sub.textContent = text;
@@ -248,7 +330,7 @@ const hud = {
     subTimer = setTimeout(() => sub.classList.remove('show'), ms);
   },
   hint(text) { if (text) hintBox.textContent = text; hintBox.classList.toggle('show', !!text); }, // stays until it is changed
-  offer(text, act) { const b = $('step'); if (text) b.textContent = text; b.onclick = text ? () => { b.blur(); act(); } : null; b.classList.toggle('show', !!text); }, // a button at the foot of the picture; without words it goes away
+  offer(text, act) { const b = $('step'); if (text) b.textContent = text; b.onclick = text ? () => { b.blur(); act(); } : null; b.classList.toggle('show', !!text); document.body.classList.toggle('offer', !!text); }, // a button at the foot of the picture; without words it goes away
   steady(seconds, press, where) { // the button that keeps the bicycle up: how long it stays (0: gone), and on which side, away from the thumb that rides (0: the middle)
     const b = $('steady'); b.classList.remove('show'); if (!seconds) return;
     b.classList.toggle('toleft', where < 0); b.classList.toggle('toright', where > 0); b.style.setProperty('--for', seconds + 's'); void b.offsetWidth; b.classList.add('show');
@@ -256,6 +338,9 @@ const hud = {
   },
   distance(m) { if (m !== shownDist) $rem.textContent = shownDist = m; },
   tired(v) { const n = Math.round(v * 100); if (n !== shownTired) $tired.style.setProperty('--k', (shownTired = n) / 100); }, // 0 fresh, 1 worn out
+  talk(who, text) { const b = $('talk'); if (who) { b.children[0].textContent = who; b.children[1].textContent = text; } b.classList.toggle('show', !!who); }, // what somebody says; stays until the next
+  lids(k) { const n = Math.round(k * 100); if (n === shownLids) return; shownLids = n; const l = $('lids'); l.style.setProperty('--k', n / 100); l.classList.toggle('shut', n < 2); l.classList.toggle('open', n >= 160); }, // the rider's eyelids: 0 shut, 1.6 wide open
+  card([text, small]) { const c = $('card'), s = document.createElement('small'); s.textContent = small; c.replaceChildren(text, s); document.body.classList.add('over'); },
   finish() { document.body.classList.add('end'); },
   over() { $('end').style.display = 'flex'; },
 };
@@ -268,6 +353,7 @@ async function boot() {
   const [{ composer, scene, camera, U, backdrop, resizeView, keepPace, setQuality: set }, { bike, input, resizeBike }, { updateSound, soundsReady }, { default: world }, { Clock }] =
     await Promise.all([import('./js/core.js'), import('./js/bike.js'), import('./js/sound.js'), import('./js/road.js'), import('three')]);
   input.enabled = false; // until the start button
+  if (world.film) { document.body.classList.add('film'); $('skip').onclick = () => { $('skip').blur(); world.skip(); }; }
   setQuality = set;
   setQuality(quality);
   const resize = () => { resizeView(); resizeBike(); };

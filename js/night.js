@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MOBILE, MAX_SPEED, ROAD_HALF, START_Z, GOAL_Z, GATE_Z, SEEN, GLSL, rand, hill, smooth } from './config.js';
-import { scene, camera, body, renderer, composer, quality, hemi, U, dummy, strip, showNear } from './core.js';
+import { MOBILE, MAX_SPEED, ROAD_HALF, START_Z, GOAL_Z, GATE_Z, SEEN, GLSL, rand, hill, smooth, DAY } from './config.js';
+import { scene, camera, body, renderer, composer, quality, hemi, sun, U, dummy, strip, showNear } from './core.js';
 import { MIST, thin, halo, mood, updateDread, GAZE, gazeTree } from './dread.js';
 import { GAZES, FIGURES } from './story.js';
 import { place } from './sound.js';
@@ -20,7 +20,7 @@ export const ONLY_MIRROR = 3;             // layer for soft glows that strengthe
 const COCKPIT = 1;                        // layer for the bicycle, drawn after the blur so it stays sharp
 const TAPS = MOBILE ? 6 : 9;             // samples along each streak of light
 const BLUR_TAPS = MOBILE ? 6 : 10;
-const SHADE = [0.5, 0.6];                 // how dark the top and the bottom of the picture get, as on the title screen
+const SHADE = DAY ? DAY.shade : [0.5, 0.6];                 // how dark the top and the bottom of the picture get, as on the title screen
 const BLUR = 0.075;                       // how far the edges smear at full speed, as a share of the screen
 const LAMP = { power: 190, angle: 0.62, decay: 1.25, reach: 36, color: 0xfff4e4 }; // reach: metres; past it the night is black
 const SPILL = { power: 3, reach: 15 };     // the faint light to the sides, and how many metres it goes
@@ -157,11 +157,11 @@ const blur = new ShaderPass({
       vec2 s = v * uAmount * smoothstep(0.10, 0.75, r) * 2.0; vec3 c = vec3(0.0);
       for (int i = 0; i < ${BLUR_TAPS}; i++) c += min(texture2D(tDiffuse, vUv - s * (float(i) + j) / ${BLUR_TAPS.toFixed(1)}).rgb, vec3(12.0));
       c /= ${BLUR_TAPS.toFixed(1)};
-      c *= 1.0 - 0.74 * smoothstep(0.29, 0.93, r);
+      c *= 1.0 - ${(DAY ? DAY.edges : 0.74).toFixed(2)} * smoothstep(0.29, 0.93, r);
       c *= pow((1.0 - ${SHADE[0].toFixed(2)} * clamp((vUv.y - 0.68) / 0.32, 0.0, 1.0)) * (1.0 - ${SHADE[1].toFixed(2)} * clamp((0.48 - vUv.y) / 0.48, 0.0, 1.0)), 2.2); // night from above and below
       float g = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(g), c, max(0.66 - 0.25 * uFear, smoothstep(0.02, 0.4, c.r - max(c.g, c.b)) )) * mix(vec3(0.88, 1.02, 1.02), vec3(1.02, 1.0, 0.94), smoothstep(0.0, 0.3, g)); // drained of colour, except red
-      gl_FragColor = vec4(c * (0.92 + 0.16 * j) + 0.0006 * (j - 0.5), 1.0); // fine grain hides steps in the dark
+      c = mix(vec3(g), c, max(${(DAY ? DAY.colour : 0.66).toFixed(2)} - 0.25 * uFear, smoothstep(0.02, 0.4, c.r - max(c.g, c.b)) )) * mix(vec3(0.88, 1.02, 1.02), vec3(1.02, 1.0, 0.94), smoothstep(0.0, 0.3, g)); // drained of colour, except red
+      gl_FragColor = vec4(c * (1.0 + ${(DAY ? DAY.grain : 0.16).toFixed(2)} * (j - 0.5)) + 0.0006 * (j - 0.5), 1.0); // fine grain hides steps in the dark
     }`,
 });
 class CockpitPass extends Pass {
@@ -183,15 +183,16 @@ Object.assign(composer.passes[3], { strength: 0.34, radius: 0.8 });
 camera.layers.enable(NO_MIRROR);
 
 // ---------- light ----------
-hemi.layers.enable(COCKPIT);
+hemi.layers.enable(COCKPIT); if (DAY) sun.layers.enable(COCKPIT);
 export const head = new THREE.SpotLight(LAMP.color, LAMP.power, LAMP.reach, LAMP.angle, 1, LAMP.decay);
 head.position.set(0, -0.35, -0.7);
 head.target.position.set(0, 0.3, -20);
 body.add(head, head.target); // on the handlebars: it shines where the bicycle points, and a turned head sees the dark
 export const spill = new THREE.PointLight(0xeaf0f0, SPILL.power, SPILL.reach, 0.5); // what strays from the lamp: the nearest trunks and grass can just be made out
 spill.position.set(0, 0.5, -0.8);
-body.add(spill);
-export const street = new THREE.PointLight(0xffa850, 90, 34, 1.5);
+body.add(spill); if (DAY) spill.intensity = 0;
+export const street = new THREE.PointLight(0xffa850, 90, 34, 1.5), STREET = new THREE.Color(0xffa850);
+export const chaser = { on: 0, x: 0, y: 1.1, z: 0, color: new THREE.Color(0xffa31a) }; // the lamp of what comes from behind (js/behind.js): no road lamp stands near there, so it borrows that light
 scene.add(street);
 const rim = new THREE.DirectionalLight(0xffecd6, 1.5); // a little lamplight on the hands and bars
 rim.layers.set(COCKPIT);
@@ -236,7 +237,7 @@ function wrapped(geo, count, patch, ahead, mat, place, tint, body = '', facing =
         vec3 transformed = turn * position * aPlace.w * clear * step(zz, uEyeZ + 9.0); // nothing far behind the rider
         ${fades ? `transformed *= smoothstep(0.0, 7.0, zz - z0);` : patch === PATCH ? `transformed *= mix(${GROW[0].toFixed(2)}, 1.0, smoothstep(0.0, ${GROW[1].toFixed(1)}, zz - z0));` : `transformed *= smoothstep(0.0, 16.0, zz - z0);`}
         ${body}
-        vTint *= mix(0.3, 1.0, smoothstep(1.0, 13.0, distance(root.z, uEyeZ))); // the lamp must not burn out what is right beside it
+        ${DAY ? '' : 'vTint *= mix(0.3, 1.0, smoothstep(1.0, 13.0, distance(root.z, uEyeZ)));'} // the lamp must not burn out what is right beside it
         transformed += root;`);
     s.fragmentShader = 'varying vec3 vTint;\n' + s.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;')
@@ -315,7 +316,7 @@ function reflective(map, color, power) {
     fragmentShader: `uniform sampler2D uMap; uniform vec3 uColor, uFog; uniform float uPower; ` + LAMP_GLSL.trim() + MIST + ` varying vec2 vUv; varying vec3 vW, vV, vB;
       void main(){ vec2 v = vB.xz - uLampPos.xz; float r = length(v), c = dot(v / (r + 0.001), uLampDir);
         float back = uPow * uPower * smoothstep(0.78, 0.97, c) / (1.0 + pow(r / 45.0, 3.0));
-        gl_FragColor = vec4(inMist(texture2D(uMap, vUv).rgb * uColor * (back + 0.02), uFog, vW, vV, 0.0, uPow, 0.3), 1.0); }`,
+        gl_FragColor = vec4(inMist(texture2D(uMap, vUv).rgb * uColor * (back + ${(DAY ? DAY.signs : 0.02).toFixed(2)}), uFog, vW, vV, 0.0, uPow, 0.3), 1.0); }`,
   });
 }
 const addAll = (geo, mat, list, put) => { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((q, i) => put(m, i, q)); m.frustumCulled = false; scene.add(m); return m; };
@@ -372,12 +373,14 @@ export function update(dt, t, z) {
   for (let i = 0; i < lamps.length; i++) { const d = Math.abs(lamps[i].z - z + 25); if (d < bd) { bd = d; best = lamps[i]; } }
   updateDread(dt, t, z, bike.speed, bike.tired);
   R.uPow.value = mood.lamp; head.intensity = LAMP.power * mood.lamp;
-  const on = 1 - 0.05 * (1 + Math.sin(t * 1.7) * Math.sin(t * 2.9)); // an old bulb, never quite steady
-  const lit = on * (best.strength ?? 1) * (1 - smooth(60, 95, bd)); R.uStreetOn.value = lit; street.intensity = 70 * lit; streetHalo.position.copy(best); streetHalo.material.uniforms.uOn.value = lit; bulbs.color.copy(BULB).multiplyScalar(on);
+  const on = DAY ? 0 : 1 - 0.05 * (1 + Math.sin(t * 1.7) * Math.sin(t * 2.9)); // an old bulb, never quite steady
+  const lit = on * (best.strength ?? 1) * (1 - smooth(60, 95, bd)); R.uStreetOn.value = lit; street.intensity = 70 * lit; streetHalo.position.copy(best); streetHalo.material.uniforms.uOn.value = lit; bulbs.color.copy(BULB).multiplyScalar(DAY ? 0.06 : on);
   blur.uniforms.uFear.value = mood.fear;
   bent(best.x, best.y, best.z, street.position);
   BEND.uBulb.value.set(street.position.x, street.position.y, street.position.z, lit);
   R.uStreet.value.copy(best);
+  street.color.copy(STREET); street.distance = 34; rim.color.set(0xffecd6); rim.intensity = 1.5;
+  if (chaser.on > 0) { const k = chaser.on; bent(chaser.x, chaser.y, chaser.z, street.position); street.color.copy(chaser.color); street.distance = 70; street.intensity = 150 * k; BEND.uBulb.value.set(street.position.x, street.position.y, street.position.z, 1.1 * k); rim.color.lerp(chaser.color, Math.min(1, k * 1.4)); rim.intensity = 1.5 + 5 * k; }
   const sp = bike.speed / MAX_SPEED;
   blur.uniforms.uAmount.value = BLUR * sp * sp * (0.6 + 0.4 * sp) * smooth(GOAL_Z + 45, GOAL_Z + 85, z) * (1 - 0.9 * place.glance); // none at the viewpoint: it would draw out the lit poles there into walls; and little while the rider looks at the shrine, so that its name can be read
   blur.uniforms.uAspect.value = camera.aspect;

@@ -2,7 +2,7 @@
 // The rider stops, gets off, walks up to it (js/walk.js) and turns the knob until the picture comes in. js/story.js has the words.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GOAL_Z, smooth, view } from './config.js';
+import { GOAL_Z, smooth, view, DAY } from './config.js';
 import { scene, camera, body, U } from './core.js';
 import { BEND, BEND_GLSL, bent } from './route.js';
 import { bike, input } from './bike.js';
@@ -24,7 +24,7 @@ const AT = { x: TOP.x, z: TOP.z, turn: TOP.turn, base: TOP.y + FOOT - 0.012 }; /
 const REACH = { front: 2.3, side: 1.6, time: 2.2, hint: 7, lost: 28 }; // how near the walker must come (metres in front of the set and to its side) before the hands go to the knob, seconds that takes; how long the first hint stays, and when the next comes
 const FALL = { time: 0.95, away: 3.1, side: 0.2, high: 0.42, roll: 0.4, fov: 50, gaze: 0.55, read: [0.4, 0.82], still: 0.12 }; // seconds to hit the ground; where the head lies then (metres in front of the set, to its right, above the ground), how far it is tilted, how the sight narrows, how far it sinks to the ground when the lamp comes on (metres); then, for the last words, the share of the picture's width the screen fills (on a wide and on an upright picture), and how far the head is still tilted
 const TUNE = { from: 0.06, station: [0.42, 0.86], wide: 0.17, sharp: 0.045, hold: 1.1, key: 0.26, drag: 0.85 }; // the knob goes from 0 to 1: where it starts, where the station may lie, how far off it is sensed, how exact it must be, seconds to hold it, speed with keys, share of the range for a drag across the screen
-const AFTER = { run: 2.4, fall: 4.6, black: 2.7, off: 0.55, lamp: 4.6, walk: 7.1, words: 17.4, again: 22.2 }; // seconds after the picture is clear: somebody running up from behind, the scream and the fall; then seconds from the start of the fall until the snow that has come back goes out, how long that takes (the picture falls into a line, flares and is gone), until the lamp behind comes on, until somebody walks up (js/stranger.js), until the words come up on the screen, and until the button
+const AFTER = { run: 2.4, fall: 4.6, black: 2.7, off: 0.55, lamp: 4.6, walk: 7.1, words: 17.4, again: 22.2, bell: 11 }; // seconds after the picture is clear: somebody running up from behind, the scream and the fall; then seconds from the start of the fall until the snow that has come back goes out, how long that takes (the picture falls into a line, flares and is gone), until the lamp behind comes on, until somebody walks up (js/stranger.js), until the words come up on the screen, and until the button
 const OLD = { // how the years have treated the set (js/age.js)
   wood: { size: 0.3, dirt: 0.75, streaks: 0.6, dust: 0.75, peel: 0.55, under: [0.2, 0.135, 0.085] }, metal: { size: 0.16, dirt: 0.7, streaks: 0.45, dust: 0.5, rust: 0.75 },
   plastic: { size: 0.2, dirt: 0.75, streaks: 0.6, dust: 0.5, rust: 0.25 }, black: { size: 0.2, dirt: 0.3, streaks: 0, dust: 0.7 },
@@ -61,6 +61,7 @@ function paintShow() {
 
 // ---------- the set ----------
 export function buildTv() {
+  if (DAY) return; // in the morning it is gone
   const { w, h, d } = BOX, y = AT.base + h / 2, set = new Map(), put = (m, ...g) => { if (!set.has(m)) set.set(m, []); set.get(m).push(...g); };
   const std = o => clearer(new THREE.MeshStandardMaterial(o)), box = (a, b, c, px, py, pz) => new THREE.BoxGeometry(a, b, c).translate(px, py, pz), disc = (r, t, px, py, pz) => new THREE.CylinderGeometry(r, r, t, 40).rotateX(Math.PI / 2).translate(px, py, pz);
   const walnut = aged(std({ roughness: 0.5, map: picture(512, 256, (g, a, b) => { // grain runs along the set
@@ -116,11 +117,11 @@ export function buildTv() {
   scene.add(group, glow);
 }
 const point = new THREE.Vector3(); // from the front of the set to road space
-function inFront(away, x, y) { const c = Math.cos(AT.turn), s = Math.sin(AT.turn); return point.set(AT.x + x * c + away * s, y, AT.z - x * s + away * c).toArray(); }
+export function inFront(away, x, y) { const c = Math.cos(AT.turn), s = Math.sin(AT.turn); return point.set(AT.x + x * c + away * s, y, AT.z - x * s + away * c).toArray(); }
 
 // ---------- getting there, tuning, and what comes in ----------
 export const tv = { stage: 'off', time: 0, dial: TUNE.from, station: TUNE.station[0] + Math.random() * (TUNE.station[1] - TUNE.station[0]), signal: 0 }; // stages: off, call, walk, near, tune, clear, fall, over
-let go = false, told = '', turned = 0, finger = null, lastX = 0, held = 0, seen = 0, near = 0, close = 0, down = 0, fallen = 0, found = 0; // found: 0 to 1, how near the walker is
+let rang = false, go = false, told = '', turned = 0, finger = null, lastX = 0, held = 0, seen = 0, near = 0, close = 0, down = 0, fallen = 0, found = 0; // found: 0 to 1, how near the walker is
 addEventListener('keydown', e => { if (!e.repeat && ['Space', 'Enter'].includes(e.code)) go = true; });
 addEventListener('pointerdown', e => { if (tv.stage === 'off' || e.target.closest?.('button')) return; finger = e.pointerId; lastX = e.clientX; });
 addEventListener('pointermove', e => { if (e.pointerId !== finger) return; turned += (e.clientX - lastX) / view.wide; lastX = e.clientX; });
@@ -130,8 +131,10 @@ const stage = name => { tv.stage = name; tv.time = 0; go = false; turned = 0; };
 const from = new THREE.Vector3(), to = new THREE.Vector3(), aim = new THREE.Vector3(), way = new THREE.Quaternion(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), lean = new THREE.Vector3(), SIGHT = camera.fov;
 const midY = AT.base + BOX.h / 2;
 export function filmTv(dt, t, hud) { // call every frame after the ride has ended, once the camera is where the rider's head is
+  if (DAY) { if (bike.speed < 0.2 && tv.stage === 'off') { stage('over'); hud.over(); } return; }
   tv.time += dt;
   if (tv.stage === 'off') { if (bike.speed > 0.2) return; stage('call'); hud.offer(TV.off, () => { go = true; }); }
+  if (tv.stage === 'over' && !rang && tv.time > AFTER.bell) { rang = true; play('bell', 0.06, -0.7, 0.93, 0.9); } // when one thinks it is over
   if (tv.stage === 'walk') {
     walk(dt); const dx = walker.x - AT.x, dz = walker.z - AT.z, s = Math.sin(AT.turn), c = Math.cos(AT.turn), front = dx * s + dz * c, side = dx * c - dz * s; found = smooth(18, 2, Math.hypot(dx, dz));
     const tell = tv.time < 1 ? '' : tv.time < REACH.hint ? TV.walk : tv.time > REACH.lost ? TV.lost : ''; if (tell !== told) hud.hint(told = tell);
@@ -183,6 +186,7 @@ function tune(dt, hud) {
   if (held > TUNE.hold) { stage('clear'); tv.signal = 1; hud.hint(''); }
 }
 export function updateTv(dt, t, z) { // call last: it borrows the light of the road lamps, all of them far behind by now
+  if (DAY) return;
   const left = z - AT.z; group.visible = glow.visible = left < 110;
   if (!group.visible) return;
   u.uSignal.value += (tv.signal - u.uSignal.value) * Math.min(1, dt * 6);

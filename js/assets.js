@@ -141,8 +141,8 @@ export function covered(mat, kind) {
   return mat;
 }
 // The black riding glove: soft leather that creases at the joints, with a red bone printed along every bone of the hand.
-export function skeletonGlove(mat) {
-  const bones = boneLines(), n = bones.length;
+export function skeletonGlove(mat, bones = boneLines()) { // bones: [from, to, middle] on the skin of the glove
+  const n = bones.length;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, { tLeather: { value: tex.leather }, uA: { value: bones.map(b => b[0]) }, uB: { value: bones.map(b => b[1]) }, uM: { value: bones.map(b => b[2]) } });
     s.vertexShader = 'varying vec3 vO, vON;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position; vON = normal;');
@@ -170,7 +170,7 @@ export function skeletonGlove(mat) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor * (0.8 + 0.25 * fine), 0.34, bone);')
       .replace('#include <normal_fragment_maps>', 'normal = bumped(normal, -vViewPosition, hgt, 0.006);');
   };
-  mat.customProgramCacheKey = () => 'skeleton';
+  mat.customProgramCacheKey = () => 'skeleton' + n;
   return mat;
 }
 // what metal and lacquer mirror: dark sky, a pool of lamplight ahead

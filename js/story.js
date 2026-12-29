@@ -1,5 +1,20 @@
 // What happens on the ride, and where. Change this file (and the numbers in config.js) to make a new night.
-export const TITLE = { name: 'Night Bike', line: 'ป่ามืด หมอกหนา และบางอย่างที่มองคุณอยู่', credit: 'by กรี สตูดิโอ\nnight bike build 1.2', stamp: 'Demo' };
+export const TITLE = { name: 'Day Bike', line: 'เช้าวันถัดมา คุณตื่นขึ้นที่จุดชมวิว กม.30', credit: 'by กรี สตูดิโอ\nday bike build 1.0', stamp: 'Demo' };
+export const NIGHT_TITLE = { name: 'Night Bike', line: 'ป่ามืด หมอกหนา และบางอย่างที่มองคุณอยู่', credit: 'by กรี สตูดิโอ\nnight bike build 1.2', stamp: 'Demo' }; // with ?night: part 1
+
+// The morning after, at the viewpoint (js/wake.js): [who speaks, the words, what happens meanwhile]. 'away': he looks away; 'bikes': both look to the bicycles.
+// He says "เธอ" though the rider has only said "เพื่อน": the first clue, and nothing points it out.
+export const WAKE = {
+  call: [['นักปั่น', 'คุณ... ได้ยินผมไหม']],
+  hand: ['นักปั่น', 'จับมือผมไว้ ค่อยๆ ลุก'], grab: 'จับมือ',
+  talk: [
+    ['นักปั่น', 'นอนอยู่ตรงนี้ทั้งคืนเลยเหรอ'],
+    ['คุณ', 'ผมมากับเพื่อน... เพื่อนอยู่ไหน'],
+    ['นักปั่น', 'ผมขึ้นมาตั้งแต่เช้ามืด ไม่เจอใครเลยนะ', 'away'],
+    ['นักปั่น', 'ลงไปที่ด่านกันเถอะ เธออาจรออยู่ข้างล่างแล้วก็ได้', 'bikes'],
+  ],
+  card: ['ขากลับ กม.30 ลงไปหน้าด่าน', 'กำลังสร้าง'], // until the ride back is there
+};
 
 // The sheet of paper to read while the game loads.
 export const PAPER = {
@@ -35,9 +50,9 @@ export const LINES = [];
 // None before km 10 of the real road (1667 m).
 export const CHASES = [[1730, 6, -1], [2320, 5, 1], [3090, 6, -1], [3560, 5, 1], [4105, 7, 1], [4345, 5, -1]];
 
-// Radios dropped at the foot of the orange road lamps: [which lamp, counted from the gate, 'laugh' or 'music']. Lamp 1 stands at 95 m and then there is one every 420 m,
+// Radios dropped at the foot of the orange road lamps: [which lamp, counted from the gate, 'laugh', 'music' or 'bell': static, and a bicycle bell in it]. Lamp 1 stands at 95 m and then there is one every 420 m,
 // so lamp 3 is about a minute and a quarter into the ride. The next version builds its stages on these.
-export const RADIOS = [[3, 'laugh'], [5, 'music'], [6, 'laugh'], [8, 'music'], [10, 'laugh'], [11, 'music']];
+export const RADIOS = [[3, 'laugh'], [5, 'music'], [6, 'laugh'], [8, 'bell'], [10, 'laugh'], [11, 'music']];
 
 // Yellow eyes that stare from the trees: [metres ridden, side (-1 left, 1 right), metres above the ground]. None before km 10. What they belong to is never said:
 // one pair is as low as a dog, the next as high as a man, and the last higher than either.
@@ -74,6 +89,9 @@ export const FOREST = [
   { km: 28.7, wind: 1.4, insects: 0, wood: 0, low: 1, behind: true, first: [], wild: {}, every: [9, 9] }, // and all at once they are silent
 ];
 
+// The same for the morning at the viewpoint.
+export const DAWN = { wind: 1, insects: 0.25, wood: 0.35, low: 0, behind: false, first: ['monkey', 'crow'], wild: { monkey: 2, crow: 1 }, every: [9, 17] };
+
 // Where the wind dies and the forest holds its breath: [from km, to km] of the real road, one km is about 14 seconds. Only the wheels, the rider's breath and what is meant to come there are heard.
 export const CALMS = [[3.1, 4.2], [9.1, 10], [14.7, 15.6], [19.3, 20.3], [24.7, 25.6]];
 
@@ -84,11 +102,51 @@ export const CALLS = [
   [21.2, 'wolf'], [23.7, 'wolf'], [29.8, 'wolf'],
 ];
 
+// The great trees close to the road (js/giants.js): [metres ridden, metres from its middle (under 0 left), which]. 'she', 'mouth' and 'hand' look like somebody, 'old' is only huge. The same 'she' comes six times and is a tree.
+export const GIANTS = [
+  [230, -7.4, 'old'], [345, 7.3, 'mouth'], [470, -7.0, 'hand'], [775, -6.7, 'she'], [860, 7.6, 'old'], [1010, -7.4, 'mouth'], [1210, 6.6, 'she'], [1300, -7.6, 'old'], [1460, 6.9, 'hand'], [1650, -6.6, 'she'], [1745, 7.5, 'old'], [1905, 7.3, 'mouth'],
+  [2085, 6.6, 'she'], [2235, -7.2, 'hand'], [2345, 7.6, 'old'], [2495, -6.6, 'she'], [2690, 7.4, 'mouth'], [2815, -7.6, 'old'], [2955, 6.6, 'she'], [3135, -7.0, 'hand'], [3240, 7.6, 'old'], [3520, 7.4, 'mouth'], [3780, -7.6, 'old'], [3950, 7.0, 'hand'], [4120, -7.4, 'mouth'], [4370, 7.6, 'old'], [4590, -7.0, 'hand'], [4690, 7.6, 'old'],
+];
+export const NOT_A_TREE = [3345, -6.6]; // and the seventh time, where a tree is expected, it turns to look
+
+// Somebody lies on the road in the mist, dark; from close by it is only a heap of fallen leaves (js/shades.js): [metres ridden, metres from the middle, how they lie: 'back', 'curled' or 'reach', turned by (radians)].
+// Three times, where little else happens: km 8.6, just after the friend is lost, 14.5 and 23. The fourth, at 24.4, is the same heap, but this time a log lies in it (HURDLES).
+export const SHADES = [[1435, -1.5, 'back', 0.2], [2415, 0.5, 'reach', -0.2], [3832, -1.1, 'back', 2.85], [4060, -1.2, 'reach', 0.1]];
+// Then the forest falls silent as it always has before, and nothing comes: [metres ridden, seconds].
+export const VOID = [4885, 6];
+// The shadow of somebody who is not there, under a road lamp: [which lamp, counted from the gate, what it does]. The first is where the friend has just been lost.
+export const LAMP_SHADOWS = [[4, 'stands'], [9, 'crosses'], [12, 'comes']];
+// Bats that burst out of the trees into the lamp: metres ridden. A stag at the edge of the road: [metres ridden, side, 'dark': all but black, and suddenly it has red eyes, or 'upright': one that stands on two legs].
+export const BATS = [[1560], [2715], [4535]], STAGS = [[880, 1, 'dark'], [1665, -1, 'dark'], [2490, -1, 'upright'], [3225, 1, 'dark'], [3765, -1, 'dark'], [4490, 1, 'dark']];
+// Branches that have to be got round (js/hurdles.js): [metres ridden, 'branches', which parts of the road they cover (from, to; metres from the middle, the road is 4.5 to each side) and where the way through is].
+// The first five km are easy. Then something every three: at km 6.5 the friend gets through and does not wait; 11, 17, 20 (the tree that turns is just beyond) and 26 (twice in a row).
+export const HURDLES = [
+  [1083, 'branches', { spans: [[-4.8, -0.4]], gap: 1.2 }],
+  [1833, 'branches', { spans: [[-4.8, -3.9], [-1.3, 4.8]], gap: -2.6 }], [2805, 'branches', { spans: [[-4.8, 0.5], [2.9, 4.8]], gap: 1.7 }],
+  [3305, 'branches', { spans: [[-2.2, 4.8]], gap: -3.4 }], [4310, 'branches', { spans: [[-4.8, 1.0], [3.4, 4.8]], gap: 2.2 }], [4336, 'branches', { spans: [[-4.8, -3.5], [-1.2, 4.8]], gap: -2.4 }],
+  // a hole in the road that looks like a puddle: its middle and half its width; the wheel drops in and has to be caught. wild pigs that cross in a line with one gap in it: the side they come from. a log inside a heap of leaves (SHADES)
+  [1522, 'hole', { x: -1.8, half: 0.85, gap: 0.6 }], [3482, 'hole', { x: -1.1, half: 0.95, gap: 1.6 }],
+  [2255, 'pigs', 1], [2558, 'pigs', -1], [4060, 'log', { spans: [[-2.45, 0.05]], gap: 1.5 }],
+];
+// A stag that bursts out right in front of the wheel. Nobody can learn where: each ride draws one place in each of these stretches (metres ridden, from and to), and the side, by lot, away from everything else that happens.
+// The first comes just before the friend is lost at km 8, and is why the rider falls behind.
+export const DASHES = [[1195, 1285], [1400, 1790], [2050, 2560], [3040, 3620], [3710, 4260], [4700, 4850]];
+{
+  const busy = [OWL.at, PURSUIT + 60, STUMBLE, NOT_A_TREE[0], ...[HURDLES, RABBITS.map(q => [q.at]), CROSSINGS, FIGURES, SHADES, BATS, STAGS].flat().map(q => q[0])];
+  for (const [from, to] of DASHES) { let at, n = 0; do at = from + Math.random() * (to - from); while (++n < 200 && busy.some(b => at > b - 38 && at < b + 24)); HURDLES.push([at, 'stag', Math.random() < 0.5 ? -1 : 1]); }
+  HURDLES.sort((a, b) => a[0] - b[0]);
+}
+// What only makes sense in part 2 (js/clues.js), in metres ridden: where the friend was lost (km 8), where she ran after the rider (km 10), and which hanger at the shrine is empty.
+export const CLUES = { lost: { at: 1337 }, prints: { at: 1742, n: 11 }, empty: 3 };
+// The navigator (js/navi.js).
+export const NAVI = { gate: 'หน้าด่าน', shrine: 'ศาลเจ้าพ่อ', view: 'จุดชมวิว', km: 'กม. ', friend: 'เพื่อน', m: ' ม.', far: ' กม.' };
+
 // The friend who sets off with the rider. who: 'woman', 'man' or 'both' (add ?friend=man and so on to the address to look at the others).
 // parts: from where to where the friend is there, metres ridden: from the gate to km 8, riding together at first and then slowly drawn away until the tail light is lost;
 // then, after the hares and the ghost of km 22, a red light that floats out of the trees on one `side` (-1 left, 1 right) and turns out, under the road lamp at 3875 m, to be the friend:
 // `near` metres ahead, and from there drawn away again until km 28. looks: where each looks back.
-export const FRIEND = { rides: true, who: 'woman', parts: [{ from: 0, to: 1333 }, { from: 3710, to: 4695, side: -1, near: 30 }], looks: { woman: [70, 330, 760, 3866], man: [150, 520, 900] } };
+// who: 'other' (part 1's secret): on her bicycle and in her colours, but broader, with short hair, without a helmet and with one bare hand; and never once looks back.
+export const FRIEND = { rides: true, who: 'woman', parts: [{ from: 0, to: 1333 }, { from: 3710, to: 4695, side: -1, near: 30, who: 'other' }], looks: { woman: [70, 330, 760, 1096, 3866], man: [150, 520, 900], other: [] } };
 // A great tree cracks, groans and comes down somewhere ahead: metres ridden (km 29). It is the one that lies across the road at the end.
 export const TIMBER = 4833;
 

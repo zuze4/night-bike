@@ -2,7 +2,7 @@
 // the valley full of fog; on the right a gravel car park; and a tree has come down across the road ahead. Also the kilometre stones along the way.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GOAL_Z, ROAD_HALF, GLSL, PARK, hill, rim } from './config.js';
+import { GOAL_Z, ROAD_HALF, GLSL, PARK, hill, rim, DAY } from './config.js';
 import { scene, U } from './core.js';
 import { BEND, BEND_GLSL } from './route.js';
 import { tex, branchTex, clump, bole } from './assets.js';
@@ -18,8 +18,8 @@ const BOULDERS = [ // beside the slab, seen from the front: metres to its right,
 const TREE = { x: 8.4, z: GOAL_Z - 24, long: 14.5, thick: 0.55, turn: 0.1 }; // where its roots are, how long and thick, and how far from square it lies across the road
 const POSTS = [2, -4, -10, -20.5, -27].map(z => [-(ROAD_HALF + 1.1), GOAL_Z + z]); // low concrete posts along the terrace, white and red in turn
 const FOG = { turn: 1.0, x: -7, z: GOAL_Z - 16, banks: [[15, 70, 13, 0.8], [24, 100, 17, 0.9], [38, 150, 24, 1], [62, 230, 36, 1]] }; // which way the valley lies (radians to the left), from where it is measured, and the banks: metres away, width, height, how dense
-const RIDGES = [[430, 10, 26, 0x18232a, 5], [250, -8, 18, 0x0e161a, 9]]; // the far hills: metres away, height of the crest, how uneven, colour, seed
-const MISTY = 0x3a4a50;
+const RIDGES = [[430, 10, 26, DAY ? 0x8fa0a6 : 0x18232a, 5], [250, -8, 18, DAY ? 0x62757a : 0x0e161a, 9]]; // the far hills: metres away, height of the crest, how uneven, colour, seed
+const MISTY = DAY ? DAY.valley : 0x3a4a50;
 
 export const BLOCKS = []; // what a walker cannot go through, as ovals: middle (road space), half sizes across and along, turn
 
@@ -87,10 +87,10 @@ export function buildViewpoint() {
   // ---------- the fallen tree ----------
   const bark = clearer(new THREE.MeshStandardMaterial({ map: tex.bark, normalMap: tex.bark_n, normalScale: new THREE.Vector2(1.5, 1.5), roughness: 0.7, color: new THREE.Color(1.9, 1.75, 1.55) })), T = TREE, wood = [], leaves = [], limb = (from, to, r0, r1) => { const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to), l = a.distanceTo(b); return new THREE.CylinderGeometry(r1, r0, l, 7, 3, true).translate(0, l / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())).translate(...from); };
   wood.push(bole(T.long, T.thick, 0.17, 18, 18, 0).rotateZ(Math.PI / 2 + 0.035).translate(0, 0.95, 0));
-  for (let i = 0; i < 13; i++) { const a = i * 2.4, l = 0.8 + 0.8 * rnd(i, 61); wood.push(limb([0.1, 0.95, 0], [0.45 + 0.4 * rnd(i, 62), Math.max(0.03, 0.95 + Math.sin(a) * l), Math.cos(a) * l], 0.13, 0.025)); } // torn-up roots
+  const sawn = [new THREE.CylinderGeometry(T.thick * 0.98, T.thick * 0.98, 0.05, 22).rotateZ(Math.PI / 2 + 0.035).translate(0.36, 0.94, 0), new THREE.CylinderGeometry(0.6, 0.6, 0.05, 22).rotateX(0.07).translate(1.75, 0.52, 0.25)]; wood.push(new THREE.CylinderGeometry(0.6, 0.86, 0.75, 18, 3, true).translate(1.75, 0.13, 0.25)); // no roots torn up: a stump, and both ends of the cut are flat. Nobody says so
   for (let i = 0; i < 15; i++) { const k = 0.42 + 0.56 * i / 14, x = -k * T.long, y = 0.95 - 0.035 * k * T.long, a = i * 2.1 + 0.4, l = 1.2 + 1.7 * rnd(i, 63), to = [x - 0.7 - 0.8 * rnd(i, 64), Math.max(0.08, y + Math.sin(a) * l * 0.95), Math.cos(a) * l]; wood.push(limb([x, y, 0], to, 0.075, 0.018)); if (i > 3) for (let j = 0; j < 2; j++) { const s = 0.75 + 0.55 * rnd(i, 65 + j); leaves.push(clump(8, 1.3).scale(s, s * 0.8, s).rotateY(i + j).translate(to[0] - j * 0.5, Math.max(0.25, to[1] - j * 0.35), to[2] * (1 - 0.4 * j))); } }
   for (let i = 0; i < 9; i++) { const x = -2 - 9 * rnd(i, 71), z = 1.2 + 2.6 * rnd(i, 72), a = rnd(i, 73) * 6, l = 0.3 + 0.7 * rnd(i, 74); wood.push(limb([x, 0.03, z], [x + Math.cos(a) * l, 0.04 + 0.08 * rnd(i, 75), z + Math.sin(a) * l], 0.022, 0.01)); } // broken twigs on the road
-  for (const o of [new THREE.Mesh(mergeGeometries(wood), bark), new THREE.Mesh(mergeGeometries(leaves), thin(new THREE.MeshLambertMaterial({ map: branchTex, color: 0xc4d69a, alphaTest: 0.36, side: THREE.DoubleSide })))]) { o.position.set(T.x, 0, T.z); o.rotation.y = -T.turn; own(o); }
+  for (const o of [new THREE.Mesh(mergeGeometries(sawn), clearer(new THREE.MeshStandardMaterial({ color: DAY ? 0xb59a6c : 0x7d6a4a, roughness: 0.85 }))), new THREE.Mesh(mergeGeometries(wood), bark), new THREE.Mesh(mergeGeometries(leaves), thin(new THREE.MeshLambertMaterial({ map: branchTex, color: 0xc4d69a, alphaTest: 0.36, side: THREE.DoubleSide })))]) { o.position.set(T.x, 0, T.z); o.rotation.y = -T.turn; own(o); }
 
   // ---------- the car park: a row of boulders, a pole and a hut, all of it nearly lost in the dark ----------
   const row = []; for (let i = 0; i < 7; i++) { const z = GOAL_Z + PARK.before - 3 - i * 4.4, a = 0.5 + 0.25 * rnd(i, 81), b = 0.32 + 0.14 * rnd(i, 82); row.push(rock(a, b, 0.42, i * 2.3 + 5, false, [9, 7, 7]).rotateY(1.2 + rnd(i, 83)).translate(PARK.from + 0.2 + 0.3 * rnd(i, 84), b * 0.7, z)); }

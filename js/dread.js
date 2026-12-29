@@ -1,12 +1,12 @@
 // What makes the night road frightening: thick drifting fog lit by the lamp, walls of fog that hide things, eyes among the trees,
 // a pale figure that sinks back into the dark, and the rider's own breath.
 import * as THREE from 'three';
-import { MOBILE, MAX_SPEED, FOG, FOG_DRIFT, START_Z, GOAL_Z, rand, smooth, hill } from './config.js';
+import { MOBILE, MAX_SPEED, FOG, FOG_DRIFT, START_Z, GOAL_Z, rand, smooth, hill, DAY } from './config.js';
 import { scene, camera, body, U, GLOW, BEAM_GLSL } from './core.js';
 import { BEND, BEND_GLSL, bent } from './route.js';
 import { ghostShape, crouchShape, ghostCloth, NAMES, ROAD, PHONE } from './ghost.js';
 import { place, nextBreath, glimpsed } from './sound.js';
-import { FIGURES, CHASES, GAZES } from './story.js';
+import { FIGURES, CHASES, GAZES, HURDLES } from './story.js';
 
 // ---------- config ----------
 const EYES = MOBILE ? 46 : 86, FIRST_EYES = 1667, WISPS = MOBILE ? 16 : 30, WISP_PATCH = 46; // FIRST_EYES: metres ridden before any eyes are seen, km 10 of the real road
@@ -34,7 +34,7 @@ export const MIST = BEAM_GLSL + `
     float deep = uBeam.z * d * ${FOG.toFixed(4)} * thin * (0.45 + 1.1 * n) * (0.75 + 1.25 * exp(-max(w.y, 0.0) * 0.36));
     float t = exp(-deep), y = max(dot(v, viewMatrix[1].xyz) / d, 0.0), beam = lampOn * mistBeam(v);
     vec3 near = fogCol * (0.75 + 0.5 * n) + ${GLOW} * beam * (1.0 - exp(-d * 0.06 * uBeam.z)) * (0.55 + 0.9 * n);
-    vec3 sky = fogCol * mix(0.38, 1.0, exp(-y * 2.4)) + ${GLOW} * beam; // the same as the dome in js/core.js, so far things melt into it and nothing pops up
+    vec3 sky = fogCol * mix(${(DAY ? DAY.back : 0.38).toFixed(2)}, 1.0, exp(-y * 2.4)) + ${GLOW} * beam; // the same as the dome in js/core.js, so far things melt into it and nothing pops up
     return c * t + mix(near, sky, smoothstep(${MELT[0].toFixed(1)}, ${MELT[1].toFixed(1)}, d)) * (1.0 - t) + aura(normalize(v) * mat3(viewMatrix), d); }
 `;
 Object.assign(THREE.ShaderChunk, {
@@ -187,10 +187,11 @@ while (nextChase < CHASES.length && CHASES[nextChase][0] < -START_Z) nextChase++
 let glimpse = 0, retreat = 0, stand = 0, breathIn = 1, puffIn = 0;
 export function updateDread(dt, t, z, speed, tired = 0) {
   // the lamp never goes out; walls of fog drift over the road instead
-  mood.lamp = 1 - 0.02 * Math.sin(t * 2.3) * Math.sin(t * 1.1);
+  mood.lamp = DAY ? 0 : 1 - 0.02 * Math.sin(t * 2.3) * Math.sin(t * 1.1);
   const part = ((START_Z - z) / BANK.every + 0.6) % 1;
   let wall = BANK.some * smooth(0, 0.12, part) * (1 - smooth(0.2, 0.34, part)) * smooth(GOAL_Z + 60, GOAL_Z + 160, z);
-  wall *= 1 - clearing.value;
+  wall *= (1 - clearing.value) * (DAY ? DAY.walls : 1);
+  if (!DAY) for (const [at] of HURDLES) if (z + at > -2 && z + at < 60) wall = 0; // what must be got round is never behind a wall of fog
   // the figure
   let near = 0;
   if (next < FIGURES.length) {

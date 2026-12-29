@@ -2,7 +2,7 @@
 // the red tail light is lost in the fog; much later a red light floats out of the trees, and it is the friend again for a while. Two people are made here: a woman and a man. Where, and who: FRIEND in js/story.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { START_Z, MOBILE, ROAD_HALF, smooth, hill } from './config.js';
+import { DAY, START_Z, MOBILE, ROAD_HALF, smooth, hill } from './config.js';
 import { scene } from './core.js';
 import { turnAt } from './route.js';
 import { halo, misty, clearing } from './dread.js';
@@ -11,18 +11,21 @@ import { covered } from './assets.js';
 import { cone, dist, melt, trace } from './melt.js';
 import { bike } from './bike.js';
 import { FRIEND } from './story.js';
+import { clearLine } from './hurdles.js';
 
 // ---------- config (metres; x to the right, y up, the friend faces -z) ----------
 const RIDE = { gap: 6.2, far: 80, bend: 5, top: 17, eager: 0.5 }; // metres ahead at the gate and when the lights are lost, how late most of that opens up, fastest speed, how keenly the gap is kept
+const FLEE = { from: 1100, pace: 9, most: 85 }; // by night, from the first branches on (metres ridden), she no longer waits: whatever the rider loses below this speed (metres a second) she is farther ahead, up to so many metres
 const FLOAT = { gap: 46, off: 7.5, high: 1.7, burn: 2.2, clear: 0.16, shown: 25, out: [40, 112], close: [60, 140], stay: 40, away: 54, late: 1.5, roam: [0.9, 0.35] }; // the light that comes out of the trees. Metres: ahead of the rider, from its place on the road, above it; how much brighter it burns there, and how little mist is left round the friend when it turns out who it is; then metres ridden: until it burns, from and to where it drifts onto the road, from and to where it comes near, how long it stays there; how much further it gets before it is lost, how late; how far it wanders sideways and up
 const LIGHT = { near: 4, far: 14, mist: [0.3, 5], wide: 4, out: 90 };  // how bright the tail light burns close by and far off, the same for the fog round it, how much wider it spreads far off, and how many metres before the end it starts to sink into the fog
+// STAND: how they wait: how far the bicycle leans, how much lower they sit, and where the ankle is
 const BODY = { hip: [0.088, 1.02, 0.17], thigh: 0.405, shin: 0.4, neck: [0, 1.51, -0.13] };
-const CRANK = { y: 0.33, z: 0.03, r: 0.168, side: 0.115 }, TYRE = 0.355, AXLES = [0.47, -0.6];
+const STAND = { lean: 0.13, drop: 0.03, side: 0.035, high: 0.185, z: 0.11, tip: 0.85 }, CRANK = { y: 0.33, z: 0.03, r: 0.168, side: 0.115 }, TYRE = 0.355, AXLES = [0.47, -0.6];
 const LOOK = { turn: 1.15, time: 1.9 };                        // how far the head turns, and for how long
-const SEAT = { woman: [-0.95, 0, 0], man: [-2.75, 2.6, 2.1] };    // where on the road each rides, how many metres further on, and how far apart their legs and swaying are in time
+const SEAT = { other: [-1.15, 0, 0.7], woman: [-0.95, 0, 0], man: [-2.75, 2.6, 2.1] };    // where on the road each rides, how many metres further on, and how far apart their legs and swaying are in time
 const SKIN = 0x8a5f46, SHORTS = 0x17181a, GLOVE = 0x1a1a1b, METAL = 0x4a4d50, RUBBER = 0x121212, SOCK = 0x8d8d88;
-let WOMAN, JERSEY, HAIR, SHELL, FRAME, THIN; // THIN: how thick the thigh and the lower leg are
-const dress = who => { WOMAN = who === 'woman'; [JERSEY, HAIR, SHELL, FRAME, THIN] = WOMAN ? [0x686a65, 0x17100d, 0x6b1a15, 0x3a4044, [0.92, 0.84]] : [0x4d5a5e, 0x0d0b0a, 0x7b7f7e, 0x55100c, [1, 1]]; }; // a woman with long hair, a man with short hair
+let OTHER = false, WOMAN, JERSEY, HAIR, SHELL, FRAME, THIN; // THIN: how thick the thigh and the lower leg are
+const dress = who => { OTHER = who === 'other'; WOMAN = who === 'woman'; [JERSEY, HAIR, SHELL, FRAME, THIN] = WOMAN ? [0x686a65, 0x17100d, 0x6b1a15, 0x3a4044, [0.92, 0.84]] : [0x4d5a5e, 0x0d0b0a, 0x7b7f7e, 0x55100c, [1, 1]]; if (OTHER) { JERSEY = 0x686a65; FRAME = 0x3a4044; } }; // a woman with long hair, a man with short hair
 const DIM = 0.5;                                               // everything on the friend is this much darker than its own colour: the lamp is strong close by
 const SHINE = [1.5, 1.55, 1.5];                                // cloth strips that throw the lamp back
 
@@ -31,14 +34,14 @@ const FALL = [[0, 1.625, -0.075, 0.066], [0, 1.555, -0.052, 0.07], [0, 1.48, -0.
 
 // ---------- shapes ----------
 const col = new THREE.Color(), V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0);
-const paint = (g, tone) => { // one colour for a whole shape, or tone(x, y, z)
+export const paint = (g, tone) => { // one colour for a whole shape, or tone(x, y, z)
   g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv');
   const p = g.attributes.position, c = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) { const t = typeof tone === 'function' ? tone(p.getX(i), p.getY(i), p.getZ(i)) : tone; (Array.isArray(t) ? col.setRGB(...t) : col.setHex(t)).toArray(c, i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
 };
-const rod = (a, b, r0, tone, r1 = r0, n = 10) => { const p = V(...a), q = V(...b), len = p.distanceTo(q); return paint(new THREE.CylinderGeometry(r1, r0, len, n).translate(0, len / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, q.sub(p).normalize())).translate(...a), tone); };
-const ball = (x, y, z, r, tone, sx = 1, sy = 1, sz = 1) => paint(new THREE.SphereGeometry(r, 16, 12).scale(sx, sy, sz).translate(x, y, z), tone);
+export const rod = (a, b, r0, tone, r1 = r0, n = 10) => { const p = V(...a), q = V(...b), len = p.distanceTo(q); return paint(new THREE.CylinderGeometry(r1, r0, len, n).translate(0, len / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, q.sub(p).normalize())).translate(...a), tone); };
+export const ball = (x, y, z, r, tone, sx = 1, sy = 1, sz = 1) => paint(new THREE.SphereGeometry(r, 16, 12).scale(sx, sy, sz).translate(x, y, z), tone);
 const painted = (roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color: new THREE.Color(DIM, DIM, DIM), vertexColors: true, roughness, metalness });
 
 // one skin over many rounded cones: parts are [cone, tone]; crease(x, y, z) folds what is cloth
@@ -85,9 +88,10 @@ function torso() { // hips, back, shoulders, arms and hands on the bar
     add(SKIN, [s * 0.232, 1.29, -0.185], [s * 0.262, 1.22, -0.225], 0.041, 0.037);
     add(SKIN, [s * 0.262, 1.22, -0.225], [s * 0.27, 1.14, -0.34], 0.04, 0.034);
     add(SKIN, [s * 0.27, 1.14, -0.34], [s * 0.272, 1.09, -0.405], 0.032, 0.025);
-    add(GLOVE, [s * 0.272, 1.088, -0.41], [s * 0.274, 1.072, -0.45], 0.029, 0.034);
-    add(GLOVE, [s * 0.242, 1.062, -0.47], [s * 0.312, 1.062, -0.462], 0.026, 0.024);
-    add(GLOVE, [s * 0.245, 1.045, -0.445], [s * 0.222, 1.042, -0.465], 0.014, 0.012);
+    const hand = OTHER && s > 0 ? SKIN : GLOVE;
+    add(hand, [s * 0.272, 1.088, -0.41], [s * 0.274, 1.072, -0.45], 0.029, 0.034);
+    add(hand, [s * 0.242, 1.062, -0.47], [s * 0.312, 1.062, -0.462], 0.026, 0.024);
+    add(hand, [s * 0.245, 1.045, -0.445], [s * 0.222, 1.042, -0.465], 0.014, 0.012);
   }
   add(JERSEY, [0, 1.42, -0.065], [0, 1.475, -0.105], WOMAN ? 0.064 : 0.075, WOMAN ? 0.05 : 0.06);
   add(SKIN, [0, 1.48, -0.105], [0, 1.57, -0.155], WOMAN ? 0.045 : 0.054, WOMAN ? 0.043 : 0.052);
@@ -103,13 +107,14 @@ function skull() { // from the top of the neck
   add(SKIN, [0, 0.105, -0.13], [0, 0.082, -0.146], 0.012, 0.014);
   for (const s of [-1, 1]) { add(SKIN, [s * 0.078, 0.1, -0.035], [s * 0.081, 0.075, -0.043], 0.015, 0.01); add(SKIN, [s * 0.05, 0.075, -0.055], [s * 0.02, 0.035, -0.1], 0.03, 0.026); add(GLOVE, [s * 0.082, 0.14, -0.055], [s * 0.058, 0.03, -0.07], 0.005); add(GLOVE, [s * 0.058, 0.03, -0.07], [0, 0.0, -0.09], 0.005); }
   add(HAIR, [0, 0.14, 0.0], [0, 0.075, 0.018], 0.082, 0.056); add(HAIR, [0, 0.07, 0.02], [0, 0.035, 0.022], 0.05, 0.036);
+  if (OTHER) { add(HAIR, [0, 0.158, 0.0], [0, 0.156, -0.042], 0.086, 0.078); for (const s of [-1, 1]) add(HAIR, [s * 0.05, 0.13, 0.0], [s * 0.045, 0.15, -0.05], 0.044, 0.04); }
   if (WOMAN) for (const s of [-1, 1]) { add(HAIR, [s * 0.072, 0.135, -0.03], [s * 0.066, 0.04, 0.0], 0.022, 0.024); add(HAIR, [s * 0.03, 0.09, 0.03], [s * 0.034, 0.0, 0.05], 0.045, 0.034); }
   return sculpt(p, [-0.12, -0.07, -0.19], [0.12, 0.26, 0.12], MOBILE ? 0.01 : 0.0075, 0.022, k => k);
 }
-function helmet() { // a mountain bike helmet: deep at the back, long slots, a small peak
+export function helmet(shell = SHELL) { // a mountain bike helmet: deep at the back, long slots, a small peak
   const g = new THREE.SphereGeometry(0.112, 44, 30, 0, Math.PI * 2, 0, 1.78), p = g.attributes.position, slot = (x, y, z) => y < 0.02 ? 0 : smooth(0.3, 0.8, Math.cos(x * 92)) * smooth(0.95, 0.72, Math.abs(z) / 0.112) * smooth(0.02, 0.05, y);
   const dark = []; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = slot(x, y, z); dark.push(k); p.setXYZ(i, x * 0.95, y * (1.02 - 0.12 * k) - (z > 0 ? 0.25 * z : 0), z * 1.2); }
-  g.computeVertexNormals(); const c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) col.setHex(SHELL).multiplyScalar(1 - 0.93 * dark[i]).toArray(c, i * 3);
+  g.computeVertexNormals(); const c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) col.setHex(shell).multiplyScalar(1 - 0.93 * dark[i]).toArray(c, i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   return mergeGeometries([paint(new THREE.SphereGeometry(0.1, 20, 6, Math.PI, Math.PI, 1.2, 0.35).scale(1.0, 0.7, 1.75).translate(0, 0.02, 0), 0x202224), (() => { const h = g.toNonIndexed(); h.deleteAttribute('uv'); return h; })()]);
 }
@@ -139,7 +144,7 @@ function longHair() {
   return new THREE.Mesh(g, m);
 }
 // a leg from the joint down along -y: ring(k) gives [radius, how far the muscle stands out behind, tone]
-function limb(len, ring) {
+export function limb(len, ring) {
   const n = 30, m = 18, g = new THREE.CylinderGeometry(1, 1, 1, m, n, true), p = g.attributes.position, c = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const k = 0.5 - p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), [r, back, tone, fold = 0] = ring(k), q = r + fold * Math.sin(k * 44 + a * 2), out = Math.max(0, Math.sin(a));
@@ -152,9 +157,9 @@ const mixed = (a, b, k) => a + (b - a) * k, bump = (k, at, w) => Math.exp(-(((k 
 // ---------- build ----------
 const wanted = new URLSearchParams(location.search).get('friend') ?? FRIEND.who, who = !FRIEND.rides ? [] : wanted === 'both' ? ['woman', 'man'] : [wanted === 'man' ? 'man' : 'woman'];
 let part = FRIEND.parts.findIndex(p => -START_Z < p.to); if (part < 0) part = FRIEND.parts.length;
-export const friends = part < FRIEND.parts.length ? who.map(build) : []; // read from outside only for trying things out
-export function parked() { // the rider's own bicycle, left standing on the road at the end
-  const g = new THREE.Group(); dress('man'); bicycle(g);
+export const friends = part < FRIEND.parts.length ? [...(FRIEND.parts.slice(part).some(p => !p.who) || who.length > 1 ? who : []), ...(!DAY && who.length === 1 && who[0] === 'woman' && FRIEND.parts.some(p => p.who) ? ['other'] : [])].map(build) : []; const mine = p => friends.filter(f => (f.name === 'other') === (!!p.who && friends.some(q => q.name === 'other'))); // read from outside only for trying things out
+export function parked(frame = 0) { // the rider's own bicycle, left standing on the road at the end; or another of this colour
+  const g = new THREE.Group(); dress('man'); if (frame) FRAME = frame; bicycle(g);
   g.add(new THREE.Mesh(rod([-0.04, CRANK.y - 0.03, -0.02], [-0.2, 0.03, 0.06], 0.008, METAL), painted(0.4, 0.5))); // its stand
   g.traverse(o => { o.frustumCulled = false; }); g.rotation.order = 'YXZ'; g.visible = false; return g;
 }
@@ -190,7 +195,7 @@ function build(name) {
   body.position.set(0, 0.98, 0.18); body.add(new THREE.Mesh(torso().translate(0, -0.98, -0.18), cloth)); g.add(body);
   head.position.set(BODY.neck[0], BODY.neck[1] - 0.98, BODY.neck[2] - 0.18); head.rotation.order = 'YXZ'; body.add(head);
   const hat = new THREE.Mesh(helmet(), painted(0.35)); hat.material.side = THREE.DoubleSide; hat.position.set(0, 0.145, -0.03); hat.rotation.x = -0.06;
-  head.add(new THREE.Mesh(skull(), painted(0.6)), hat); if (WOMAN) { head.scale.setScalar(0.95); body.add(longHair()); }
+  head.add(new THREE.Mesh(skull(), painted(0.6))); if (!OTHER) head.add(hat); if (WOMAN) { head.scale.setScalar(0.95); body.add(longHair()); }
 
   const thigh = mergeGeometries([limb(BODY.thigh, k => k < 0.76 ? [mixed(0.1, 0.073, k / 0.76) + 0.006 * smooth(0.6, 0.76, k), 0, k > 0.735 ? 0x2a2c2e : SHORTS, 0.0022] : [mixed(0.063, 0.053, (k - 0.76) / 0.24), 0, SKIN]), ball(0, -BODY.thigh, -0.006, 0.053, SKIN)]);
   const shin = mergeGeometries([limb(BODY.shin, k => { const sock = k > 0.66; return [mixed(0.05, 0.032, smooth(0.1, 0.8, k)) + (sock ? 0.003 : 0) + 0.004 * bump(k, 0.98, 0.1), 0.032 * bump(k, 0.29, 0.2), sock ? (Math.abs(k - 0.72) < 0.02 ? 0x1c1c1c : SOCK) : SKIN]; }), ball(0, -BODY.shin, 0, 0.034, SOCK)]);
@@ -215,15 +220,16 @@ const bone = (m, from, to) => { m.position.copy(from); m.quaternion.setFromUnitV
 // how far ahead they mean to be after d metres, and how much of their lights is left
 const ahead = (p, d) => p.side ? mixed(FLOAT.gap, p.near, smooth(p.from + FLOAT.close[0], p.from + FLOAT.close[1], d)) + FLOAT.away * Math.max(0, (d - p.from - FLOAT.close[1] - FLOAT.stay) / (p.to - p.from - FLOAT.close[1] - FLOAT.stay)) ** FLOAT.late : RIDE.gap + (RIDE.far - RIDE.gap) * Math.min(1, Math.max(0, (d - p.from) / (p.to - p.from))) ** RIDE.bend;
 const shine = (p, d) => (p.side ? smooth(p.from, p.from + FLOAT.shown, d) * (1 - smooth(p.to - 40, p.to, d)) : 1 - smooth(p.to - LIGHT.out, p.to, d));
-let here = false;
+let here = false, riding = [], lost = 0;
 export function updateFriend(dt, t, z) {
   if (part >= FRIEND.parts.length) return;
   const p = FRIEND.parts[part], d = -z;
   if (d < p.from) return;
-  if (!here) { here = true; for (let i = 0; i < friends.length; i++) { const f = friends[i]; f.z = z - ahead(p, d) - f.seat[1]; f.speed = bike.speed; f.group.visible = true; } }
-  if (d >= p.to) { here = false; clearing.value = 0; part++; for (let i = 0; i < friends.length; i++) { friends[i].group.visible = false; R.uFriends.value[i].set(0, 1e4, 0); } return; }
-  const far = ahead(p, d), on = shine(p, d), adrift = p.side ? 1 - smooth(p.from + FLOAT.out[0], p.from + FLOAT.out[1], d) : 0;
-  for (let i = 0; i < friends.length; i++) moveFriend(friends[i], R.uFriends.value[i], dt, t + friends[i].seat[2] * 3, z, far, on, adrift * (p.side ?? 0), !!p.side);
+  if (!here) { here = true; riding = mine(p); for (let i = 0; i < riding.length; i++) { const f = riding[i]; f.z = z - ahead(p, d) - f.seat[1]; f.speed = bike.speed; f.group.visible = true; } }
+  if (d >= p.to) { here = false; clearing.value = 0; part++; for (let i = 0; i < riding.length; i++) { riding[i].group.visible = false; R.uFriends.value[i].set(0, 1e4, 0); } return; }
+  if (!DAY && !p.side && d > FLEE.from) lost += Math.max(0, FLEE.pace - bike.speed) * dt;
+  const far = Math.max(ahead(p, d), Math.min(FLEE.most, ahead(p, d) + lost)), on = shine(p, d), adrift = p.side ? 1 - smooth(p.from + FLOAT.out[0], p.from + FLOAT.out[1], d) : 0;
+  for (let i = 0; i < riding.length; i++) moveFriend(riding[i], R.uFriends.value[i], dt, t + friends[i].seat[2] * 3, z, far, on, adrift * (p.side ?? 0), !!p.side);
 }
 function moveFriend(friend, mark, dt, t, z, wanted, on, adrift, later) { // adrift: 0 on the road, up to 1 (right) or -1 (left) out among the trees
   const f = friend.group, gap = z - friend.z, wish = bike.speed + (wanted + friend.seat[1] + 0.7 * Math.sin(t * 0.21) - gap) * RIDE.eager;
@@ -232,12 +238,13 @@ function moveFriend(friend, mark, dt, t, z, wanted, on, adrift, later) { // adri
   friend.z -= friend.speed * dt; friend.pedal += dt * friend.speed * 0.62 * smooth(0.2, 1.5, friend.speed);
   friend.rest += ((friend.speed < 0.7 ? 1 : 0) - friend.rest) * Math.min(1, dt * 4); // standing: the left foot is on the road
   const go = 1 - friend.rest, a = friend.pedal, sway = Math.sin(a) * go, d = -z, looks = FRIEND.looks[friend.name];
-  f.position.set(friend.seat[0] + 0.22 * Math.sin(t * 0.37) * go, 0, friend.z);
+  const way0 = clearLine(friend.z), want = way0 ? (way0.x - friend.seat[0]) * way0.k : 0; friend.dodge = (friend.dodge ?? 0) + (want - (friend.dodge ?? 0)) * Math.min(1, dt * 4);
+  f.position.set(friend.seat[0] + friend.dodge + 0.22 * Math.sin(t * 0.37) * go, 0, friend.z);
   const loose = Math.abs(adrift); if (loose) { const x = f.position.x += adrift * FLOAT.off + loose * FLOAT.roam[0] * Math.sin(t * 0.8); f.position.y = Math.max(0, hill(x, friend.z)); }
   friend.lamp.position.y = loose * (FLOAT.high + FLOAT.roam[1] * Math.sin(t * 1.3)); on *= 1 - 0.35 * loose * (0.5 + 0.5 * Math.sin(t * 2.1)); // the light hangs too high, and breathes
   const real = Math.abs(f.position.x) < ROAD_HALF + 0.6; if (real !== friend.real) { friend.real = real; for (const o of f.children) if (o !== friend.lamp) o.visible = real; } // nobody is under it until it is on the road
-  f.rotation.set(0, 0.02 * Math.cos(t * 0.37) * go, -Math.atan(turnAt(friend.z) * friend.speed * friend.speed / 9.8) + sway * 0.022 + 0.085 * friend.rest);
-  friend.body.rotation.set(0.008 * Math.sin(t * 2.1), 0.03 * sway, -0.035 * sway - 0.03 * friend.rest); friend.body.position.x = -0.012 * sway;
+  f.rotation.set(0, 0.02 * Math.cos(t * 0.37) * go, -Math.atan(turnAt(friend.z) * friend.speed * friend.speed / 9.8) + sway * 0.022 + STAND.lean * friend.rest);
+  friend.body.rotation.set(0.008 * Math.sin(t * 2.1), 0.03 * sway, -0.035 * sway - 0.03 * friend.rest); friend.body.position.x = -0.012 * sway; friend.body.position.y = 0.98 - STAND.drop * friend.rest;
   if (friend.looked + 1 < looks.length && d >= looks[friend.looked + 1]) { friend.looked++; friend.look = LOOK.time; }
   friend.look = Math.max(0, friend.look - dt); const turn = smooth(0, 0.55, friend.look) * smooth(LOOK.time, LOOK.time - 0.5, friend.look);
   friend.head.rotation.set(0.1 + 0.025 * Math.sin(a * 2) * go + 0.05 * Math.sin(t * 0.5) - 0.12 * turn, friend.side * LOOK.turn * turn + 0.09 * Math.sin(t * 0.31), 0.02 * sway);
@@ -245,12 +252,12 @@ function moveFriend(friend, mark, dt, t, z, wanted, on, adrift, later) { // adri
   for (const w of friend.wheels) w.rotation.x -= friend.speed * dt / TYRE;
   friend.cranks.rotation.x = -a;
   for (const l of friend.legs) { // the knee follows from hip and ankle
-    const c = a + (l.s > 0 ? Math.PI : 0), py = CRANK.y + Math.cos(c) * CRANK.r, pz = CRANK.z - Math.sin(c) * CRANK.r, down = l.s < 0 ? friend.rest : 0, tip = (0.12 + 0.22 * Math.sin(c + 0.6)) * (1 - down);
+    const c = a + (l.s > 0 ? Math.PI : 0), py = CRANK.y + Math.cos(c) * CRANK.r, pz = CRANK.z - Math.sin(c) * CRANK.r, down = l.s < 0 ? friend.rest : 0, tip = (0.12 + 0.22 * Math.sin(c + 0.6)) * (1 - down) + STAND.tip * down; // standing, on the tips of the toes: the saddle is high
     l.pedal.position.set(l.s * CRANK.side, py, pz);
-    foot.set(l.s * (CRANK.side + 0.13 * down), (py + 0.112 + 0.03 * tip) * (1 - down) + 0.092 * down, (pz + 0.055) * (1 - down) - 0.02 * down);
-    hip.set(l.s * BODY.hip[0] - 0.012 * sway, BODY.hip[1] - l.s * 0.012 * sway, BODY.hip[2]);
+    foot.set(l.s * (CRANK.side + STAND.side * down), (py + 0.112 + 0.03 * tip) * (1 - down) + STAND.high * down, (pz + 0.055) * (1 - down) + STAND.z * down);
+    hip.set(l.s * BODY.hip[0] - 0.012 * sway, BODY.hip[1] - l.s * 0.012 * sway - STAND.drop * friend.rest, BODY.hip[2]);
     const far = Math.min(BODY.thigh + BODY.shin - 0.002, hip.distanceTo(foot)), k = (BODY.thigh ** 2 - BODY.shin ** 2 + far * far) / (2 * far), h = Math.sqrt(Math.max(0, BODY.thigh ** 2 - k * k));
-    way.copy(foot).sub(hip).normalize(); knee.copy(hip).addScaledVector(way, k); knee.y -= way.z * h; knee.z += way.y * h; knee.x += l.s * 0.018;
+    way.copy(foot).sub(hip).normalize(); foot.copy(hip).addScaledVector(way, far); knee.copy(hip).addScaledVector(way, k); knee.y -= way.z * h; knee.z += way.y * h; knee.x += l.s * 0.018;
     bone(l.thigh, hip, knee); bone(l.shin, knee, foot); l.shoe.position.copy(foot); l.shoe.rotation.x = -tip;
   }
   clearing.value = later ? smooth(47, 36, gap) : 0; friend.misty.value = mixed(1, FLOAT.clear, clearing.value);

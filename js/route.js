@@ -14,6 +14,8 @@ const LONG = [[1180, 1900], [3480, 4080]]; // except on the long straights over 
 const STRAIGHT = [110, 130];              // kept straight at the gate and before the viewpoint
 // [metres ridden, height]: a mountain road that keeps dropping into dips and climbing out steeper
 const HEIGHTS = [[0, 0], [90, 0], [300, 7], [480, 0], [760, 12], [1000, 8], [1230, 22], [1390, 4], [1600, 31], [1760, 20], [1950, 34], [2250, 46], [2450, 40], [2750, 58], [3000, 52], [3250, 66], [3490, 72], [3660, 53], [3870, 80], [4050, 70], [4300, 88], [4550, 83], [4800, 98], [4890, 100], [9999, 100]];
+// Short crests and dips on top of that: [metres ridden, metres up (or down), metres to each side]. The road drops out of sight behind a crest, and so does whatever stands there.
+const ROLLS = [[395, 3.2, 34], [700, -3, 30], [905, 4, 34], [1095, -3.5, 30], [1185, 3.6, 28], [1500, -3.4, 30], [1850, 4.4, 34], [2100, -4, 32], [2180, 4.2, 30], [2360, -3.6, 30], [2560, 4, 32], [2830, -4.6, 34], [2915, 4.2, 30], [3120, -3.6, 30], [3330, 3.8, 32], [3560, -3.2, 28], [4000, 3.6, 34], [4170, -4.4, 32], [4245, 3.8, 28], [4470, -3.4, 30], [4640, 4, 32]];
 const BEFORE = 40, AFTER = 260, WIDE = 1024; // metres of straight road added at both ends; width of the table
 
 // ---------- the table: one entry a metre ----------
@@ -41,7 +43,8 @@ const N = ROUTE_LEN + BEFORE + AFTER, turn = new Float32Array(N);
 const heightAt = s => {
   let i = 0; while (i < HEIGHTS.length - 2 && s > HEIGHTS[i + 1][0]) i++;
   const [a, ha] = HEIGHTS[i], [b, hb] = HEIGHTS[i + 1], t = THREE.MathUtils.clamp((s - a) / (b - a), 0, 1);
-  return ha + (hb - ha) * (0.5 - 0.5 * Math.cos(Math.PI * t));
+  let y = ha + (hb - ha) * (0.5 - 0.5 * Math.cos(Math.PI * t)); for (const [at, up, w] of ROLLS) { const k = (s - at) / w; if (k > -3 && k < 3) y += 0.8 * up * Math.exp(-k * k); }
+  return y;
 };
 const rows = Math.ceil(N / WIDE), table = new Float32Array(WIDE * rows * 4); // x, z, heading, height
 for (let i = 0, x = 0, z = BEFORE, h = 0; i < N; i++) {
@@ -100,6 +103,7 @@ function look(z) {
 }
 export const turnAt = z => look(z).k;       // how hard the road turns: positive to the right, one over metres of radius
 export const slopeAt = z => { look(z - 2); const y = at.y; look(z + 2); return (y - at.y) / 4; }; // metres up for each metre ahead
+export function mapAt(s, out) { look(-s); out.x = at.x; out.z = at.z; out.h = at.h; return out; } // the road as seen from above, after s metres
 export const headingAt = z => look(z).h;
 export function setEye(z) { look(z); eye.set(at.x, at.z, at.h, at.y); rise.x = z; } // call before anything is placed
 export const mirrored = on => { rise.y = on ? -1 : 1; };

@@ -18,7 +18,17 @@ const measure = () => { const b = document.body.getBoundingClientRect(); view.wi
 measure(); addEventListener('resize', measure);
 export const PARAMS = new URLSearchParams(location.search);
 export const EASY = PARAMS.has('steady');  // ?steady: never falls, never tires and follows the road by itself, for trying things out
-export const START_Z = -Math.min(ROUTE_LEN - 20, Math.max(0, Number(PARAMS.get('start')) || 0)); // ?start=600 for testing
+// The ride is by daylight: a pale, wet morning with mist among the trees. ?night: the dark it was made for at first. Everything that differs hangs on DAY.
+export const DAY = false ? {
+  fog: 0.024, back: 0.92,                 // how thick the mist is, and how bright the sky straight above is beside the horizon
+  walls: 0.3,                             // how much of the walls of fog is left
+  shade: [0.10, 0.16], edges: 0.26, colour: 1.12, grain: 0.05, // how dark the top and bottom and the edges of the picture get, how much of the colour is kept, and how strong the grain is
+  shrine: 0.8,                            // how much of its colour the shrine keeps
+  signs: 0.55,                            // how bright the road signs are without the lamp
+  valley: 0xb4c0c4,                       // the mist over the valley at the viewpoint
+} : null;
+export const MORNING = !!DAY && !PARAMS.has('start'); // Day Bike begins at the viewpoint, with js/wake.js; ?start=0 still rides up from the gate, for testing
+export const START_Z = -Math.min(ROUTE_LEN - 20, Math.max(0, MORNING ? ROUTE_LEN : Number(PARAMS.get('start')) || 0)); // ?start=600 for testing
 export const FIELD = 84;                  // side of the grass square that follows the rider
 export const FIELD_AHEAD = 32;
 export const GRASS_N = MOBILE ? 5500 : 11500;
@@ -31,15 +41,19 @@ export const QUALITY = {
 export const PACE = { slow: 1 / 50, aim: 1 / 64, poor: 1 / 36, least: 0.72, watch: 45, good: 1 / 57, calm: 14, back: 1.15, raises: 4 }; // when frames take longer than slow (seconds), fewer dots are drawn so that they take aim, but never less than this share; slower than poor even so: the quality below is needed; watch: frames measured each time; after calm measurements in a row that were good, this much is given back, but only so many times, as each change holds up a frame
 export const BLOOM = { strength: 0.28, radius: 0.6, threshold: 1.0 };
 export const EXPOSURE = 1.055;               // brightness of the whole picture
-export const SEEN = { ahead: 55, side: 18, grass: 34, behind: 9.5, step: 4 }; // metres: plants farther ahead or farther from the road, and grass farther ahead, are lost in the dark and are not drawn; they are sorted out anew each time the rider has moved this step
+export const SEEN = DAY ? { ahead: 84, side: 38, grass: 58, behind: 9.5, step: 4 } : { ahead: 55, side: 18, grass: 34, behind: 9.5, step: 4 }; // metres: plants farther ahead or farther from the road, and grass farther ahead, are lost in the dark and are not drawn; they are sorted out anew each time the rider has moved this step
 export const DUST_N = 140;
 // The sky, blended by distance ridden. The "sun" is the moon, a smear of light behind the fog; elev is its height in degrees.
-export const SKY_KEYS = [
+export const SKY_KEYS = DAY ? [
+  { at: 0.0, top: 0xb4c0c6, horizon: 0xbcc6c9, sun: 0xfff0d8, sunI: 2.9, hemiS: 0xe6edee, hemiG: 0x6e6a50, hemiI: 4.2, elev: 34, glow: 0.35 },
+  { at: 0.975, top: 0xaebac1, horizon: 0xb9c3c6, sun: 0xffecd0, sunI: 2.8, hemiS: 0xe3ebec, hemiG: 0x6e6a50, hemiI: 4.1, elev: 38, glow: 0.35 },
+  { at: 1.0, top: 0xa9bac6, horizon: 0xc3cccd, sun: 0xfff2dc, sunI: 3.0, hemiS: 0xe4edf0, hemiG: 0x6e6a50, hemiI: 4.1, elev: 38, glow: 0.35 },
+] : [
   { at: 0.0, top: 0x06090a, horizon: 0x11181a, sun: 0x0c1012, sunI: 0.1, hemiS: 0x6f8586, hemiG: 0x14181a, hemiI: 0.05, elev: 17, glow: 1 },
   { at: 0.975, top: 0x06090a, horizon: 0x11181a, sun: 0x120f0d, sunI: 0.1, hemiS: 0x7f807a, hemiG: 0x191614, hemiI: 0.05, elev: 23, glow: 1 },
   { at: 1.0, top: 0x070b10, horizon: 0x182126, sun: 0x5a6c78, sunI: 0.7, hemiS: 0x7f98a0, hemiG: 0x191a18, hemiI: 0.16, elev: 17, glow: 1 }, // the sky opens at the viewpoint
 ];
-export const FOG = 0.099;                 // how thick the fog is; larger hides things sooner
+export const FOG = DAY ? DAY.fog : 0.099;                 // how thick the fog is; larger hides things sooner
 export const FOG_DRIFT = 0.22;            // how fast it moves; 1 is a wind, 0 hangs still
 export const MOON = -0.95;                // radians to the right of straight ahead, when standing at the viewpoint: over the valley on the left
 

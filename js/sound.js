@@ -1,9 +1,9 @@
-// Every sound is computed in code when the page loads, except the breathing, a real, frightened man (assets/breath.mp3), the animals (assets/animals.mp3, elephant.mp3, wolf.mp3 and crow.mp3), the running steps (assets/steps.mp3) what is on the radios (assets/radio.mp3), the falling tree (assets/tree.mp3), the tyres (assets/tyre.mp3) and the scream (assets/scream.mp3).
+// Every sound is computed in code when the page loads, except the breathing, a real, frightened man (assets/breath.mp3), the animals (assets/animals.mp3, elephant.mp3, wolf.mp3 and crow.mp3), the running steps (assets/steps.mp3) what is on the radios (assets/radio.mp3), the falling tree (assets/tree.mp3), the tyres (assets/tyre.mp3), the bicycle hitting the road (assets/crash.mp3), the rider's cry as it goes (assets/yell.mp3) and the scream (assets/scream.mp3).
 // js/dread.js says in `place` how afraid the rider is; updateSound() turns that and the bicycle into sound.
 import { MOBILE, MAX_SPEED, rand, smooth } from './config.js';
 import { bike } from './bike.js';
 import { getFile } from './load.js';
-import { FOREST, CALLS, CALMS } from './story.js';
+import { FOREST, DAWN, CALLS, CALMS } from './story.js';
 
 // ---------- config ----------
 const RATE = 32000;                      // samples per second for the computed sounds
@@ -44,6 +44,7 @@ export const place = {
   glance: 0,                             // 0 to 1: how far the rider looks towards the shrine
   shrine: 0,                             // 0 to 1: how near the music at the shrine is
   look: 0,                               // how far the head is turned, in radians; right is positive
+  dawn: false,                           // the morning at the viewpoint: DAWN in js/story.js is heard
   held: false,                           // the rider holds their breath
   hum: 0,                                // 0 to 1: the old lamp in the car park
   owl: { hush: 0, low: 0 },              // the scene with the owl: how far the forest has gone quiet, and the deep rumble (0 to 1)
@@ -277,6 +278,7 @@ const zooIn = (async () => {
 })();
 const cryIn = (async () => {
   try { cry = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await getFile('scream.mp3')); } catch (e) { console.warn('no scream', e); }
+  for (const k of ['crash', 'yell']) try { bank[k] = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await getFile(k + '.mp3')); } catch (e) { console.warn('no sound of', k, e); }
   try { bank.timber = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await getFile('tree.mp3')); } catch (e) { console.warn('no falling tree', e); }
 })();
 export const soundsReady = Promise.allSettled([made, cryIn, lungsIn, tapeIn, feetIn, zooIn]);
@@ -284,10 +286,10 @@ let blown = 0; // seconds of wind so far
 let still = 0; // 0 to 1: how far the wind has died
 let zone = null, called = '', first = [], booked = -1; const mix = { wind: 1, insects: 0, wood: 0, low: 0 }, turn = {};
 function listen(dt) { // which part of the road this is, and the forest changing slowly from one to the next
-  let now = FOREST[0]; for (const f of FOREST) if (place.along * 30 >= f.km) now = f;
+  let now = FOREST[0]; if (place.dawn) now = DAWN; else for (const f of FOREST) if (place.along * 30 >= f.km) now = f;
   if (now !== zone) { zone = now; first = [...now.first]; wait.wild = rand(3, 6); }
   if (booked < 0) { booked = 0; while (booked < CALLS.length && place.along * 30 > CALLS[booked][0] + 0.1) booked++; }
-  if (booked < CALLS.length && place.along * 30 >= CALLS[booked][0] && place.hush <= 0) { voice(CALLS[booked++][1]); wait.wild = Math.max(wait.wild, 8); } // the others let it finish
+  if (!place.dawn && booked < CALLS.length && place.along * 30 >= CALLS[booked][0] && place.hush <= 0) { voice(CALLS[booked++][1]); wait.wild = Math.max(wait.wild, 8); } // the others let it finish
   const k = Math.min(1, dt / 3); for (const m in mix) mix[m] += (now[m] - mix[m]) * k;
   const km = place.along * 30; let calm = 0; for (const c of CALMS) if (km >= c[0] && km < c[1]) calm = 1;
   calm = Math.max(calm, place.owl.hush);
@@ -352,7 +354,9 @@ function onAir() {
     set2(box.voice.gain, RADIO.music * (0.12 + 0.88 * tuned), 0.12); set2(box.murk.frequency, RADIO.muffle[0] + (RADIO.muffle[1] - RADIO.muffle[0]) * tuned, 0.12);
     set2(box.hiss, RADIO.hiss * RADIO.drown * (1.15 - 0.5 * tuned), 0.12);
     if (box.src) set2(box.src.detune, 45 * Math.sin(now * 1.9) + 20 * Math.sin(now * 4.7), 0.1);
-  } else set2(box.hiss, RADIO.hiss * (talks ? 0.35 : 1.6), 0.05);
+  } else if (r.sound === 'bell') { set2(box.hiss, RADIO.hiss * 1.5, 0.05); set2(box.voice.gain, 0.22); set2(box.murk.frequency, 2600); }
+  else set2(box.hiss, RADIO.hiss * (talks ? 0.35 : 1.6), 0.05);
+  if (r.sound === 'bell') { if (now > box.next && r.ahead < 32) { hush(); box.src = new AudioBufferSourceNode(ctx, { buffer: bank.bell, playbackRate: 0.95 }); box.src.connect(box.murk); box.src.start(now); box.next = now + 5.5; } return; }
   if (!tape || talks || r.ahead > RADIO.starts[r.sound] || now < box.next) return;
   const list = RADIO.clips[r.sound], [from, len] = list[box.turn[r.sound]++ % list.length], playbackRate = r.sound === 'music' ? 0.93 : rand(0.92, 1); // the music runs a little slow, like a tired tape
   hush(); box.src = new AudioBufferSourceNode(ctx, { buffer: tape, playbackRate }); if (r.sound !== 'music') { box.voice.gain.cancelScheduledValues(0); box.voice.gain.value = RADIO.laugh; box.murk.frequency.cancelScheduledValues(0); box.murk.frequency.value = 6000; } box.src.connect(box.murk); box.src.start(r.sound === 'music' ? now + 0.5 : 0, from, len);

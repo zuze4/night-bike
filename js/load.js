@@ -11,6 +11,7 @@ const KB = {
   'cedar.webp': 96,
   'cedar_n.webp': 206,
   'elephant.mp3': 106,
+  'crash.mp3': 37,
   'crow.mp3': 106,
   'fallen.webp': 121,
   'fern.webp': 99,
@@ -32,6 +33,7 @@ const KB = {
   'steps.mp3': 126,
   'tree.mp3': 130,
   'tyre.mp3': 103,
+  'yell.mp3': 18,
   'weed.webp': 163,
   'weed_n.webp': 30,
 };
