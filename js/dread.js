@@ -185,7 +185,7 @@ export const mood = { fear: 0, lamp: 1, glow: 1, bank: 0 }; // bank: 0 clear, 1 
 let nextChase = 0;
 while (nextChase < CHASES.length && CHASES[nextChase][0] < -START_Z) nextChase++;
 let glimpse = 0, retreat = 0, stand = 0, breathIn = 1, puffIn = 0;
-export function updateDread(dt, t, z, speed) {
+export function updateDread(dt, t, z, speed, tired = 0) {
   // the lamp never goes out; walls of fog drift over the road instead
   mood.lamp = 1 - 0.02 * Math.sin(t * 2.3) * Math.sin(t * 1.1);
   const part = ((START_Z - z) / BANK.every + 0.6) % 1;
@@ -214,8 +214,8 @@ export function updateDread(dt, t, z, speed) {
   mood.fear = Math.max(near * 0.9, place.chase.left > 0 ? 0.2 + 0.45 * place.chase.near : 0, place.radio.sound === 'laugh' ? 0.5 * place.radio.near : 0, mood.fear - dt * 0.07);
   place.fear = mood.fear;
   // breathing: heavy at rest, short and quick when afraid; the cloud leaves the mouth as the air comes out
-  const pace = Math.max(mood.fear, 0.45 * speed / MAX_SPEED);
-  if ((breathIn -= dt) < 0) { const b = nextBreath(mood.fear, speed / MAX_SPEED); breathIn = b.len + rand(0.75, 1.25) * (1.1 * (1 - pace) ** 1.6 + 1.6 * b.rest); puffIn = b.out; }
+  const pace = Math.max(mood.fear, 0.45 * speed / MAX_SPEED, 0.85 * tired);
+  if ((breathIn -= dt) < 0) { const b = nextBreath(mood.fear, Math.max(speed / MAX_SPEED, 1.5 * tired), tired); breathIn = b.len + rand(0.75, 1.25) * (1.1 * (1 - pace) ** 1.6 + 1.6 * b.rest); puffIn = b.out; }
   if (puffIn > 0 && (puffIn -= dt) <= 0) puff.material.uniforms.uAge.value = 0;
   puff.material.uniforms.uAge.value += dt;
   puff.visible = puff.material.uniforms.uAge.value < 1.6;

@@ -370,7 +370,7 @@ export function update(dt, t, z) {
   BEND.uBeam.value.x = R.uLampDir.value.x; BEND.uBeam.value.y = R.uLampDir.value.y;
   let best = lamps[0], bd = 1e9;
   for (let i = 0; i < lamps.length; i++) { const d = Math.abs(lamps[i].z - z + 25); if (d < bd) { bd = d; best = lamps[i]; } }
-  updateDread(dt, t, z, bike.speed);
+  updateDread(dt, t, z, bike.speed, bike.tired);
   R.uPow.value = mood.lamp; head.intensity = LAMP.power * mood.lamp;
   const on = 1 - 0.05 * (1 + Math.sin(t * 1.7) * Math.sin(t * 2.9)); // an old bulb, never quite steady
   const lit = on * (best.strength ?? 1) * (1 - smooth(60, 95, bd)); R.uStreetOn.value = lit; street.intensity = 70 * lit; streetHalo.position.copy(best); streetHalo.material.uniforms.uOn.value = lit; bulbs.color.copy(BULB).multiplyScalar(on);

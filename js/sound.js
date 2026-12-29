@@ -254,9 +254,9 @@ export function shout() { // the rider cries out, and the valley answers
   s.connect(g).connect(out); g.connect(new GainNode(ctx, { gain: SCREAM.echo })).connect(valley); s.start(0, from, len);
 }
 const breath = { out: 0, len: 0, rest: 0 }; // rest: 1 fresh, 0 out of breath
-export function nextBreath(fear, effort) { // one breath of the rider; answers when the air comes out and when it is over, in seconds
+export function nextBreath(fear, effort, tired = 0) { // one breath of the rider; answers when the air comes out and when it is over, in seconds
   if (place.held) { breath.rest = 0; breath.out = 0; breath.len = 1; return breath; }
-  const wild = fear > BREATH.scared, c = pick(wild ? PANIC : TIRED), rate = (0.94 + 0.12 * fear) * rand(0.96, 1.04), gain = BREATH.gain * (0.55 + 0.55 * Math.max(fear, effort * 0.6)), worn = Math.max(smooth(BREATH.fresh[0], BREATH.fresh[1], place.along * 30), Math.min(1, fear * 2));
+  const wild = fear > BREATH.scared, c = pick(wild ? PANIC : TIRED), rate = (0.94 + 0.12 * fear) * rand(0.96, 1.04), gain = BREATH.gain * (0.55 + 0.55 * Math.max(fear, effort * 0.6)), worn = Math.max(smooth(BREATH.fresh[0], BREATH.fresh[1], place.along * 30) * (0.6 + 0.4 * tired), smooth(0.3, 0.85, tired), Math.min(1, fear * 2)); // heard more the more tired, and calmer after a rest
   breathe(c, gain * worn ** 1.3, rand(-0.05, 0.05), rate * (0.84 + 0.16 * worn), 0.06 + 0.3 * fear);
   if (wild) breathe(c, gain * 0.4 * fear, Math.random() < 0.5 ? -0.8 : 0.8, rate * 0.8, 0.5, 0.13); // the same breath again, lower and beside the ear: is that you?
   breath.rest = 1 - worn; breath.out = (c[1] - c[0]) / rate; breath.len = (c[2] - c[0]) / rate;

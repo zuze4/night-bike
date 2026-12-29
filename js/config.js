@@ -16,6 +16,7 @@ export const view = { wide: 1, high: 1, top: 0 }; // the picture in screen dots;
 const measure = () => { const b = document.body.getBoundingClientRect(); view.wide = Math.max(1, Math.round(b.width)); view.high = Math.max(1, Math.round(b.height)); view.top = b.top; };
 measure(); addEventListener('resize', measure);
 export const PARAMS = new URLSearchParams(location.search);
+export const EASY = PARAMS.has('steady');  // ?steady: never falls, never tires and follows the road by itself, for trying things out
 export const START_Z = -Math.min(ROUTE_LEN - 20, Math.max(0, Number(PARAMS.get('start')) || 0)); // ?start=600 for testing
 export const FIELD = 84;                  // side of the grass square that follows the rider
 export const FIELD_AHEAD = 32;

@@ -1,5 +1,5 @@
 // What happens on the ride, and where. Change this file (and the numbers in config.js) to make a new night.
-export const TITLE = { name: 'Night Bike', line: 'ป่ามืด หมอกหนา และบางอย่างที่มองคุณอยู่', credit: 'กรี สตูดิโอ build 1.0', stamp: 'Demo' };
+export const TITLE = { name: 'Night Bike', line: 'ป่ามืด หมอกหนา และบางอย่างที่มองคุณอยู่', credit: 'by กรี สตูดิโอ\nnight bike build 1.2', stamp: 'Demo' };
 
 // The sheet of paper to read while the game loads.
 export const PAPER = {
@@ -12,7 +12,7 @@ export const PAPER = {
 export const READY = ['เช็กลมยาง ล้อหน้าและล้อหลัง', 'ลองบีบเบรก ซ้ายและขวา', 'สวมหมวกกันน็อก รัดสายให้แน่น', 'เปิดไฟหน้าและไฟท้าย', 'เติมน้ำใส่กระติกให้เต็ม', 'หยอดน้ำมันโซ่', 'สวมถุงมือ จับแฮนด์ให้มั่น'];
 
 // The old television at the viewpoint: what glows in its snow, what the player is told, and the words when the picture is clear.
-export const TV = { call: ['เข้ามาใกล้ๆ', 'จูนสัญญาณ'], off: 'ลงเดิน', walk: 'แตะค้างเพื่อเดิน ลากซ้ายขวาเพื่อหันตัว หรือใช้ W A S D', lost: 'เดินไปหาแสงจากทีวี ข้างป้ายหิน', tune: 'ลากซ้ายขวา หรือกด A D ค้าง เพื่อหมุนหาสัญญาณ', end: 'To be continued...' };
+export const TV = { call: ['เข้ามาใกล้ๆ', 'จูนสัญญาณ'], off: 'ลงเดิน', walk: 'แตะค้างเพื่อเดิน ลากซ้ายขวาเพื่อหันตัว หรือใช้ W A S D', lost: 'เดินไปหาแสงจากทีวี ข้างป้ายหิน', tune: 'ลากซ้ายขวา หรือกด A D ค้าง เพื่อหมุนหาสัญญาณ', end: ['To be', 'continued...'] };
 
 // The gate at the start: what its boards say, and the colours of the flags.
 export const GATE = {

@@ -99,6 +99,7 @@ function look(z) {
   return at;
 }
 export const turnAt = z => look(z).k;       // how hard the road turns: positive to the right, one over metres of radius
+export const slopeAt = z => { look(z - 2); const y = at.y; look(z + 2); return (y - at.y) / 4; }; // metres up for each metre ahead
 export const headingAt = z => look(z).h;
 export function setEye(z) { look(z); eye.set(at.x, at.z, at.h, at.y); rise.x = z; } // call before anything is placed
 export const mirrored = on => { rise.y = on ? -1 : 1; };

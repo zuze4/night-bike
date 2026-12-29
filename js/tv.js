@@ -22,7 +22,7 @@ const BOX = { w: 1.0, h: 0.61, d: 0.46 }, SCREEN = { w: 0.62, h: 0.48, x: -0.1, 
 const TOP = rockTop(ROCK, BOX.w * 0.8, BOX.d, 0.15, BOX.d / 2);
 const AT = { x: TOP.x, z: TOP.z, turn: TOP.turn, base: TOP.y + FOOT - 0.012 }; // the middle of its front (road space), which way it faces, height of its lower edge
 const REACH = { front: 2.3, side: 1.6, time: 2.2, hint: 7, lost: 28 }; // how near the walker must come (metres in front of the set and to its side) before the hands go to the knob, seconds that takes; how long the first hint stays, and when the next comes
-const FALL = { time: 0.95, away: 3.1, side: 0.2, high: 0.42, roll: 0.4, fov: 50, gaze: 0.55 }; // seconds to hit the ground; where the head lies then (metres in front of the set, to its right, above the ground), how far it is tilted, how the sight narrows, and how far it sinks to the ground when the lamp comes on (metres)
+const FALL = { time: 0.95, away: 3.1, side: 0.2, high: 0.42, roll: 0.4, fov: 50, gaze: 0.55, read: [0.4, 0.82], still: 0.12 }; // seconds to hit the ground; where the head lies then (metres in front of the set, to its right, above the ground), how far it is tilted, how the sight narrows, how far it sinks to the ground when the lamp comes on (metres); then, for the last words, the share of the picture's width the screen fills (on a wide and on an upright picture), and how far the head is still tilted
 const TUNE = { from: 0.06, station: [0.42, 0.86], wide: 0.17, sharp: 0.045, hold: 1.1, key: 0.26, drag: 0.85 }; // the knob goes from 0 to 1: where it starts, where the station may lie, how far off it is sensed, how exact it must be, seconds to hold it, speed with keys, share of the range for a drag across the screen
 const AFTER = { run: 2.4, fall: 4.6, black: 2.7, off: 0.55, lamp: 4.6, walk: 7.1, words: 17.4, again: 22.2 }; // seconds after the picture is clear: somebody running up from behind, the scream and the fall; then seconds from the start of the fall until the snow that has come back goes out, how long that takes (the picture falls into a line, flares and is gone), until the lamp behind comes on, until somebody walks up (js/stranger.js), until the words come up on the screen, and until the button
 const OLD = { // how the years have treated the set (js/age.js)
@@ -53,7 +53,7 @@ function paintShow() {
     g.lineCap = 'round'; g.lineWidth = 19; g.beginPath(); g.moveTo(rx + 40, H * 0.54); g.quadraticCurveTo(rx + 70, H * 0.62, rx + 104, H * 0.575); g.stroke();
     g.filter = 'none'; g.resetTransform();
   };
-  const a = layer(seen), c = layer(g => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = `132px Title, ${FONT}`; g.fillText(TV.end, W / 2, H * 0.5, W * 0.88); });
+  const a = layer(seen), c = layer(g => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = `200px Title, ${FONT}`; const size = Math.min(290, 200 * W * 0.84 / Math.max(...TV.end.map(s => g.measureText(s).width))); g.font = `${size}px Title, ${FONT}`; g.lineWidth = size * 0.022; g.strokeStyle = '#fff'; TV.end.forEach((s, i) => { const y = H * 0.5 + (i - (TV.end.length - 1) / 2) * size * 1.12; g.fillText(s, W / 2, y); g.strokeText(s, W / 2, y); }); }); // as large as the screen allows: it is read from the ground, metres away
   const out = new Uint8Array(W * H * 4); for (let i = 0; i < out.length; i += 4) { out[i] = a[i]; out[i + 2] = c[i + 3]; out[i + 3] = 255; }
   const t = new THREE.DataTexture(out, W, H); t.flipY = true; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
@@ -167,10 +167,12 @@ function lieDown(dt, t) { // backwards, down onto the stones; from there the set
   bent(...inFront(FALL.away + 0.8 * smooth(1.2, 0.6, camera.aspect), FALL.side, FALL.high), to); // a little farther off on a tall screen
   from.copy(camera.position);
   camera.position.lerpVectors(from, to, k); camera.position.y = THREE.MathUtils.lerp(from.y, to.y, f * f) + 0.05 * Math.abs(jolt) + 0.008 * Math.sin(t * 2.4) * smooth(0, 1, after); // chest heaving
-  bent(...inFront(0, SCREEN.x * 0.4, midY - 0.06 - FALL.gaze * smooth(AFTER.lamp, AFTER.lamp + 3, fallen)), aim);
-  const roll = FALL.roll * smooth(0.15, 1, f) + 0.1 * jolt + 0.015 * Math.sin(t * 0.9); lean.set(aim.z - camera.position.z, 0, camera.position.x - aim.x).normalize().multiplyScalar(Math.sin(roll)).addScaledVector(UP, Math.cos(roll));
+  const read = smooth(AFTER.words - 2.6, AFTER.words + 1.2, fallen); // the eyes go back to the screen and see nothing else
+  bent(...inFront(0, SCREEN.x * (0.4 + 0.6 * read), midY - (0.06 + FALL.gaze * smooth(AFTER.lamp, AFTER.lamp + 3, fallen)) * (1 - read)), aim);
+  const roll = THREE.MathUtils.lerp(FALL.roll, FALL.still, read) * smooth(0.15, 1, f) + 0.1 * jolt + 0.015 * Math.sin(t * 0.9); lean.set(aim.z - camera.position.z, 0, camera.position.x - aim.x).normalize().multiplyScalar(Math.sin(roll)).addScaledVector(UP, Math.cos(roll));
   camera.quaternion.setFromRotationMatrix(M.lookAt(camera.position, aim, lean)); camera.rotateX(0.55 * Math.sin(Math.PI * f) * (1 - 0.3 * f) + 0.05 * jolt); // the eyes are thrown up to the sky on the way
-  const fov = SIGHT + (FALL.fov - SIGHT) * smooth(0.4, 3.5, after); if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  const share = THREE.MathUtils.lerp(FALL.read[1], FALL.read[0], smooth(0.7, 1.4, camera.aspect)), tight = 360 / Math.PI * Math.atan(SCREEN.w / 2 / share / camera.position.distanceTo(aim) / camera.aspect);
+  const fov = THREE.MathUtils.lerp(SIGHT + (FALL.fov - SIGHT) * smooth(0.4, 3.5, after), tight, read); if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 function tune(dt, hud) {
   const keys = input.keys, by = ((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0)) * TUNE.key * dt + turned * TUNE.drag; turned = 0;

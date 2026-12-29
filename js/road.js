@@ -1,10 +1,10 @@
 // The road through the forest, and the ride along it to the viewpoint at km 30.
 import * as THREE from 'three';
-import { MAX_SPEED, ROAD_HALF, STEER_RATE, GOAL_Z, START_Z, FIELD_AHEAD, ROUTE_LEN, SHOWN_LEN } from './config.js';
+import { MAX_SPEED, EASY, ROAD_HALF, STEER_RATE, GOAL_Z, START_Z, FIELD_AHEAD, ROUTE_LEN, SHOWN_LEN } from './config.js';
 import { scene, camera, body, U, updateDust, updateSky, addGrass } from './core.js';
-import { setEye, bent, turnAt, headingAt } from './route.js';
-import { bike, ride, steerWish, lookWish, bikeMotion } from './bike.js';
-import { updateBalance, fallMotion, isDown } from './balance.js';
+import { setEye, bent, turnAt, slopeAt, headingAt } from './route.js';
+import { bike, input, ride, steerWish, lookWish, bikeMotion } from './bike.js';
+import { updateBalance, fallMotion, isDown, steersHome } from './balance.js';
 import { LINES } from './story.js';
 import { NO_MIRROR, wetGround, drawMirror, update as updateNight } from './night.js';
 import { buildGate, updateGate } from './gate.js';
@@ -26,6 +26,8 @@ const LOOK = 0.15, LOOK_END = 1.9;        // height the rider looks at while rid
 const LOOK_AHEAD = 20;                    // metres; the eyes follow the road into turns and over crests
 const GLANCE = 3, GLANCE_NARROW = 5.6;                       // metres to the right, twenty metres ahead: how far the rider looks round at the shrine, and on an upright phone, where its name board would be off the screen
 const TURN = 1.2, TURN_SPEED = 5;         // how far the rider can look round, in radians, and how quickly the head follows
+const BEND_OUT = { pull: 1.1, alone: 0.15 }; // a turn carries the bicycle towards its outer side unless it is steered: how strongly; and what is left of that when the finger that both pedals and steers is off the screen
+const YAW = 0.4;                          // how far the view swings the way the bicycle is really heading: 0 always along the road, 1 all of it
 const NOD = 0.4;                          // how far the head follows a slope: 0 looks level, so hills loom; 1 looks along the road
 const LEAN = 0.04;                        // how far the rider leans into a turn
 const GROUND = { behind: 24, ahead: 236, step: 2 };
@@ -56,7 +58,7 @@ buildViewpoint();
 buildTv();
 
 // ---------- the ride ----------
-const state = { lateral: -1.9, z: START_Z, finished: false, lookUp: LOOK, lean: 0, turn: 0 };
+const state = { lateral: -1.9, z: START_Z, finished: false, lookUp: LOOK, lean: 0, turn: 0, yaw: 0 };
 let nextLine = 1;
 while (nextLine < LINES.length && -START_Z >= LINES[nextLine][0]) nextLine++;
 const motion = { x: 0, y: 0, roll: 0, pitch: 0 }, aim = new THREE.Vector3();
@@ -66,10 +68,11 @@ export default {
   hello: LINES[0]?.[0] === 0 ? LINES[0][1] : '', // said as the ride begins
   update(dt, t, hud) {
     const nudge = updateBalance(dt, state.lateral, hud, state.finished), down = isDown();
-    ride(dt, down ? 0 : steerWish(), state.finished || down ? false : null);
+    ride(dt, down ? 0 : steerWish(), state.finished || down ? false : null, slopeAt(state.z));
     const sp = bike.speed / MAX_SPEED;
-    state.lateral += bike.steer * dt * STEER_RATE * Math.min(1, sp * 2.2);
-    state.lateral += (bike.push + nudge) * dt;
+    const pull = EASY || down || state.finished || steersHome() ? 0 : -turnAt(state.z) * bike.speed * bike.speed * BEND_OUT.pull * (input.byFinger && !input.touching ? BEND_OUT.alone : 1);
+    const across = bike.steer * STEER_RATE * Math.min(1, sp * 2.2) + pull + bike.push;
+    state.lateral += (across + nudge) * dt;
     state.lateral = THREE.MathUtils.clamp(state.lateral, -EDGE, EDGE);
     if (state.finished) state.lateral += (-2.7 - state.lateral) * Math.min(1, dt * 0.12 * bike.speed); // rolls to a stop beside the terrace
     state.z -= bike.speed * dt;
@@ -89,6 +92,9 @@ export default {
     camera.rotateZ(motion.roll - state.lean); if (motion.pitch) camera.rotateX(motion.pitch);
     state.turn += (lookWish() * TURN - state.turn) * Math.min(1, dt * TURN_SPEED);
     camera.rotateY(-state.turn); if (body.parent === camera) body.rotation.y = state.turn; // the head turns, the bicycle does not
+    state.yaw += ((state.finished || down ? 0 : Math.atan2(across, Math.max(bike.speed, 4)) * YAW) - state.yaw) * Math.min(1, dt * 3.5);
+    camera.rotateY(-state.yaw);
+    hud.tired(bike.tired);
     if (state.finished && !isDown()) filmTv(dt, t, hud);
 
     hud.distance(Math.max(0, Math.round((state.z - GOAL_Z) * SHOWN_LEN / ROUTE_LEN)));

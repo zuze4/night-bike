@@ -1,7 +1,7 @@
 // The bicycle: a mountain bike seen from the saddle, input, pedalling and speed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MAX_SPEED, PEDAL_ACCEL, COAST_DRAG, BRAKE, WHEEL_R, view } from './config.js';
+import { MAX_SPEED, EASY, PEDAL_ACCEL, COAST_DRAG, BRAKE, WHEEL_R, view } from './config.js';
 import { camera, body, dummy } from './core.js';
 import { makeHand } from './hand.js';
 
@@ -147,9 +147,9 @@ const wheel = new THREE.Group();
 
 // ---------- input ----------
 const LOOK_ZONE = 0.45;                   // touches in this top part of the screen turn the head instead of riding
-export const input = { enabled: true, keys: {}, touching: false, finger: 0, startX: 0, dragX: 0, eye: null, eyeX: 0, eyeDrag: 0 }; // finger: rides and steers; eye: the finger (or right mouse button) that turns the head
+export const input = { enabled: true, keys: {}, touching: false, byFinger: false, finger: 0, startX: 0, dragX: 0, eye: null, eyeX: 0, eyeDrag: 0 }; // finger: rides and steers; eye: the finger (or right mouse button) that turns the head
 addEventListener('keydown', e => {
-  if (input.enabled) input.keys[e.code] = true;
+  if (input.enabled) { input.keys[e.code] = true; input.byFinger = false; }
   if (e.code === 'Space' && !e.target.closest?.('button')) e.preventDefault();
 });
 addEventListener('keyup', e => { input.keys[e.code] = false; });
@@ -160,7 +160,7 @@ addEventListener('pointerdown', e => {
     return;
   }
   input.finger = e.pointerId;
-  input.touching = true;
+  input.touching = input.byFinger = true;
   input.startX = input.dragX = e.clientX;
 });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -170,12 +170,18 @@ addEventListener('pointerup', release);
 addEventListener('pointercancel', release);
 
 // ---------- riding ----------
-export const bike = { speed: 0, steer: 0, pedal: 0, effort: 0, travelled: 0, pedalling: false, push: 0 }; // push: metres a second that a stagger throws it sideways
+export const bike = { speed: 0, steer: 0, pedal: 0, effort: 0, travelled: 0, pedalling: false, push: 0, tired: 0 }; // push: metres a second that a stagger throws it sideways
 const STAGGER = { roll: 0.27, bar: 0.42, push: 2.3, dip: 0.13, slow: 0.5, beat: 0.95, fade: 0.8, time: 3.4 }; // nearly falling: how far it leans (radians), how far the bar is thrown round, metres a second sideways, metres the rider sinks, share of the speed that is lost, swings a second, how fast they die away, seconds in all
-const tumble = { t: 99, side: 1, force: 0, now: 0, rest: 0 }; // rest: what was left of the last one when the next began
-export function stagger(side, how = 1) { tumble.rest = tumble.now; tumble.t = 0; tumble.side = side; tumble.force = how * Math.min(1, bike.speed / 6); } // the rider wrenches the bar towards this side first (-1 left, 1 right); steering still works all the while
+const CAUGHT = { force: 0.55, keep: 0.65, beat: 1.05, fade: 1.2 }; // after a catch the bicycle still swings a little before it runs straight: how much at least, share of the swing that is left, swings a second, how fast they die away
+// Getting tired. bike.tired goes from 0 (fresh) to 1 (worn out). last: seconds of riding flat out on the level until worn out; easy: metres a second that can be kept up for ever; from: how tired the legs are when they begin to slow down;
+// slow: the top speed when worn out; rest, stand: seconds to recover while rolling and while standing still; climb: how much more a slope costs; roll: how much a slope brakes or carries a bicycle that rolls
+const LEGS = { last: 80, easy: 7, from: 0.74, slow: 6.9, rest: 22, stand: 10, climb: 4, roll: 5 };
+const tumble = { t: 99, soft: false, side: 1, force: 0, now: 0, rest: 0 }; // rest: what was left of the last one when the next began
+export function stagger(side, how = 1) { tumble.rest = tumble.now; tumble.t = 0; tumble.soft = false; tumble.side = side; tumble.force = how * Math.min(1, bike.speed / 6); } // the rider wrenches the bar towards this side first (-1 left, 1 right); steering still works all the while
 
-export function settle() { tumble.rest = tumble.now; tumble.t = 0; tumble.force = 0; } // caught: what is left of the swing dies away at once
+export function settle(caught = false) { // caught: the rider throws the weight the other way, too far at first, and it swings out; otherwise what is left dies away at once
+  tumble.rest = tumble.now; tumble.t = 0; tumble.soft = caught; tumble.side = tumble.now > 0 ? -1 : 1; tumble.force = caught ? Math.max(CAUGHT.force, Math.abs(tumble.now) * CAUGHT.keep) : 0;
+}
 export const leaning = () => tumble.now; // which way it is going over: under 0 left, over 0 right
 export function worsen(dt) { tumble.force *= Math.exp(dt * (STAGGER.fade + 0.35)); } // not caught yet: the swings grow instead of dying away
 
@@ -194,22 +200,28 @@ export function steerWish() {
 }
 
 // Speed and pedalling for one frame. go: null reads the player, true or false overrides (the finish).
-export function ride(dt, steer, go = null) {
+export function ride(dt, steer, go = null, slope = 0) { // slope: metres up for each metre ahead
   const k = input.keys, down = k.ArrowDown || k.KeyS;
   const up = go === null ? k.ArrowUp || k.KeyW || k.Space || input.touching : go;
-  if (up) bike.speed += PEDAL_ACCEL * (1.15 - bike.speed / MAX_SPEED) * dt; // harder to gain the last few km/h
-  else bike.speed -= (go === false ? BRAKE * 0.6 : COAST_DRAG) * dt;
+  const top = THREE.MathUtils.lerp(MAX_SPEED, LEGS.slow, THREE.MathUtils.smoothstep(bike.tired, LEGS.from, 1));
+  if (up && bike.speed <= top) bike.speed = Math.min(top, bike.speed + PEDAL_ACCEL * (1.15 - bike.speed / top) * dt); // harder to gain the last few km/h
+  else bike.speed -= (go === false ? BRAKE * 0.6 : THREE.MathUtils.clamp(COAST_DRAG + LEGS.roll * slope, 0.2, 1.7)) * dt;
+  if (!EASY) {
+    const hard = (Math.max(bike.speed, up ? 3 : 0) / MAX_SPEED) ** 3, easy = (LEGS.easy / MAX_SPEED) ** 3;
+    bike.tired += up ? (hard - easy) / (1 - easy) / LEGS.last * (hard > easy ? THREE.MathUtils.clamp(1 + LEGS.climb * slope, 0.35, 1.6) : 1) * dt : -dt / (bike.speed < 0.5 ? LEGS.stand : LEGS.rest);
+    bike.tired = THREE.MathUtils.clamp(bike.tired, 0, 1);
+  }
   if (down) bike.speed -= BRAKE * dt;
   bike.speed = THREE.MathUtils.clamp(bike.speed, 0, MAX_SPEED);
   bike.steer += (steer - bike.steer) * Math.min(1, dt * 8);
   bike.pedalling = !!up;
   bike.effort += ((up ? 1 : 0) - bike.effort) * Math.min(1, dt * 4);
-  if (up) bike.pedal = (bike.pedal + dt * (4 + bike.speed / MAX_SPEED * 5)) % (Math.PI * 2); // crank angle; stops when coasting
+  if (up) bike.pedal = (bike.pedal + dt * (4 + bike.speed / MAX_SPEED * 5) * (1 - 0.2 * bike.tired)) % (Math.PI * 2); // crank angle; stops when coasting
   bike.travelled += bike.speed * dt;
   const u = tumble, S = STAGGER; bike.push = u.now = 0;
   if (u.t < S.time) {
-    u.t += dt; u.now = u.side * u.force * Math.sin(u.t * S.beat * Math.PI * 2) * Math.exp(-u.t * S.fade) * THREE.MathUtils.smoothstep(S.time - u.t, 0, 0.5) + u.rest * Math.exp(-u.t * 6);
-    bike.push = u.now * S.push; if (u.t < 0.8) bike.speed *= Math.exp(Math.log(1 - S.slow) / 0.8 * dt * u.force);
+    u.t += dt; u.now = u.side * u.force * Math.sin(u.t * (u.soft ? CAUGHT.beat : S.beat) * Math.PI * 2) * Math.exp(-u.t * (u.soft ? CAUGHT.fade : S.fade)) * THREE.MathUtils.smoothstep(S.time - u.t, 0, 0.5) + u.rest * Math.exp(-u.t * (u.soft ? 4 : 6));
+    bike.push = u.now * S.push; if (u.t < 0.8 && !u.soft) bike.speed *= Math.exp(Math.log(1 - S.slow) / 0.8 * dt * u.force);
   }
 }
 
