@@ -1,7 +1,7 @@
 // What makes the night road frightening: thick drifting fog lit by the lamp, walls of fog that hide things, eyes among the trees,
 // a pale figure that sinks back into the dark, and the rider's own breath.
 import * as THREE from 'three';
-import { MOBILE, MAX_SPEED, FOG, FOG_DRIFT, START_Z, GOAL_Z, rand, smooth, hill, DAY } from './config.js';
+import { MOBILE, MAX_SPEED, FOG, FOG_DRIFT, START_Z, GOAL_Z, rand, smooth, hill, DAY, MORNING } from './config.js';
 import { scene, camera, body, U, GLOW, BEAM_GLSL, DAWN_GLOW } from './core.js';
 import { BEND, BEND_GLSL, bent } from './route.js';
 import { ghostShape, crouchShape, ghostCloth, NAMES, ROAD, PHONE } from './ghost.js';
@@ -23,20 +23,18 @@ const MELT = [16, 74];                     // metres: from here things take on t
 // ---------- fog ----------
 // Every built-in material uses these. fogNear carries the time and fogFar the strength of the lamp.
 export const MIST = BEAM_GLSL + `${DAY ? '\n  uniform vec4 uDawn; uniform vec3 uDawnCol;' : ''}
-  float mistHash(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-  float mistNoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(mistHash(i), mistHash(i + vec3(1,0,0)), f.x), mix(mistHash(i + vec3(0,1,0)), mistHash(i + vec3(1,1,0)), f.x), f.y),
-      mix(mix(mistHash(i + vec3(0,0,1)), mistHash(i + vec3(1,0,1)), f.x), mix(mistHash(i + vec3(0,1,1)), mistHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  uniform highp sampler3D uDrift;
+  float mistNoise(vec3 p){ vec3 i = floor(p), f = fract(p); return texture(uDrift, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 32.0).r; }
   float mistBeam(vec3 v){ return lampBeam(normalize(v) * mat3(viewMatrix)); }
   vec3 inMist(vec3 c, vec3 fogCol, vec3 w, vec3 v, float time, float lampOn, float thin){
-    time *= ${FOG_DRIFT.toFixed(3)}; float d = length(v), n = mistNoise(vec3(w.x * 0.11 + time * 0.16, w.y * 0.22 - time * 0.03, w.z * 0.11 + time * 0.1)) * 0.65 + mistNoise(w * 0.31 + vec3(-time * 0.2, 0.0, time * 0.12)) * 0.35;
+    time *= ${FOG_DRIFT.toFixed(3)}; float d = length(v), ${DAY ? 'n = 0.5 + 0.2 * sin(w.x * 0.21 + time * 0.3 + 1.7 * sin(w.z * 0.13)) * sin(w.z * 0.17 - time * 0.2 + w.y * 0.4); // by day the drifts are hardly seen, and this is worked out for every dot' : `n = mistNoise(vec3(w.x * 0.11 + time * 0.16, w.y * 0.22 - time * 0.03, w.z * 0.11 + time * 0.1)) * 0.65 + mistNoise(w * 0.31 + vec3(-time * 0.2, 0.0, time * 0.12)) * 0.35;`}
     n = mix(n, 0.5, smoothstep(45.0, 140.0, d)); // far away the drifts even out, so the tower melts into the sky
-    float deep = uBeam.z * d * ${FOG.toFixed(4)} * thin * (0.45 + 1.1 * n) * (0.75 + 1.25 * exp(-max(w.y, 0.0) * 0.36));
-    float t = exp(-deep), y = max(dot(v, viewMatrix[1].xyz) / d, 0.0), beam = lampOn * mistBeam(v);
+    float deep = uBeam.z * d * ${FOG.toFixed(4)} * thin * (0.45 + 1.1 * n) * (0.75 + ${(DAY ? DAY.low : 1.25).toFixed(2)} * exp(-max(w.y, 0.0) * 0.36));${DAY ? ` float most = ${DAY.most.toFixed(2)} * max(uBeam.z, 1.0); deep = most * (1.0 - exp(-deep / most));` : ''}
+    float t = exp(-deep), y = max(dot(v, viewMatrix[1].xyz) / d, 0.0), beam = ${MORNING ? '0.0' : 'lampOn * mistBeam(v)'};
     vec3 near = fogCol * (0.75 + 0.5 * n) + ${GLOW} * beam * (1.0 - exp(-d * 0.06 * uBeam.z)) * (0.55 + 0.9 * n);
     vec3 sky = fogCol * mix(${(DAY ? DAY.back : 0.38).toFixed(2)}, 1.0, exp(-y * 2.4)) + ${GLOW} * beam; // the same as the dome in js/core.js, so far things melt into it and nothing pops up
     ${DAY ? `vec3 to = normalize(v) * mat3(viewMatrix), gold = ${DAWN_GLOW('to')}; near += gold * 0.7; sky += gold;` : ''}
-    return c * t + mix(near, sky, smoothstep(${MELT[0].toFixed(1)}, ${MELT[1].toFixed(1)}, d)) * (1.0 - t) + aura(normalize(v) * mat3(viewMatrix), d); }
+    return c * t + mix(near, sky, smoothstep(${MELT[0].toFixed(1)}, ${MELT[1].toFixed(1)}, d)) * (1.0 - t)${MORNING ? '' : ' + aura(normalize(v) * mat3(viewMatrix), d)'}; }
 `;
 Object.assign(THREE.ShaderChunk, {
   fog_pars_vertex: THREE.ShaderChunk.fog_pars_vertex.replace(/#ifdef USE_FOG[\s\S]*$/, '') + '#ifdef USE_FOG\n varying vec3 vFogV, vFogW;\n#endif',

@@ -1,9 +1,10 @@
 // The bicycle: a mountain bike seen from the saddle, input, pedalling and speed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DAY, MAX_SPEED, EASY, PEDAL_ACCEL, COAST_DRAG, BRAKE, WHEEL_R, view } from './config.js';
+import { DAY, PARAMS, MAX_SPEED, EASY, PEDAL_ACCEL, COAST_DRAG, BRAKE, WHEEL_R, view } from './config.js';
 import { camera, body, dummy } from './core.js';
 import { makeHand } from './hand.js';
+import { form, picture } from './rider-baked.js';
 
 // ---------- config (metres, measured from the middle of the handlebar) ----------
 const SEAT = { y: -0.5, z: -0.6 };        // the handlebar, measured from the eyes
@@ -11,6 +12,10 @@ const TILT = 0.165;                       // the whole bicycle is leaned up into
 const HUB = { y: -0.6, z: -0.5 };         // front axle
 const STEER_TOP = [0, -0.012, 0.05];      // top of the steering tube, just behind the bar
 const WORDS = DAY ? 'DAY BIKE' : 'NIGHT BIKE';
+
+// As Blender made them (`design/blender/cockpit.py`): stem, caps, crown, lamp, bell and frame; grip, brake and hoses of the right side (the left is its mirror image); the hand and the sleeve. ?bar=old: the ones drawn in code. The printed bar, the wheel and the lower fork are drawn here either way.
+const TONE = DAY ? { bars: 1, hand: 1, sleeve: 1.1 } : { bars: 1, hand: 1, sleeve: 1.5 };
+const baked = PARAMS.get('bar') === 'old' ? null : Object.fromEntries(await Promise.all(['bars', 'hand', 'sleeve'].map(async n => { const [f, map, normalMap, m] = await Promise.all([form(n), picture(n + '-c', true), picture(n + '-n'), picture(n + '-m')]), mat = new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: m, aoMap: m, metalnessMap: m, roughness: 1, metalness: 1 }); mat.color.setScalar(TONE[n]); mat.userData.baked = true; return [n, { parts: f.parts, mat }]; })));
 
 // ---------- cockpit (attached to camera) ----------
 export const cockpit = new THREE.Group();
@@ -27,7 +32,8 @@ const wheel = new THREE.Group();
   const glove = phong('glove', 0xffffff, { vertexColors: true }), sleeve = phong('sleeve', 0xffffff, { vertexColors: true, side: THREE.DoubleSide });
   const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), quat = new THREE.Quaternion(), way = V(0, 0, 0);
   // parts are gathered by group and material, then joined, so the whole bicycle is only a few draws
-  const heap = new Map(), put = (parent, geo, mat) => {
+  let skip = false; const heap = new Map(), put = (parent, geo, mat) => { // skip: Blender has made this part
+    if (skip) return;
     const g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute('uv');
     const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) < 0.5) { g.computeVertexNormals(); break; } // a turned edge that doubles back has none, and would black out the bloom
     if (!heap.has(parent)) heap.set(parent, new Map());
@@ -42,12 +48,12 @@ const wheel = new THREE.Group();
   const top = V(...STEER_TOP), axle = V(0, HUB.y, HUB.z), down = axle.clone().sub(top).normalize(), on = (k, x = 0) => top.clone().addScaledVector(down, k).setX(x);
 
   // ----- handlebar: wide, rising and swept back, with the name printed along it -----
-  const print = document.createElement('canvas'); print.width = 2048; print.height = 128;
+  const FACING = 14, print = document.createElement('canvas'); print.width = 2048; print.height = 128;
   {
     const g = print.getContext('2d');
     g.fillStyle = '#1b1c1f'; g.fillRect(0, 0, 2048, 128);
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (let y = 16; y < 128; y += 32) { // repeated round the tube, so one line always faces the rider
+    for (const y of baked ? [FACING] : [16, 48, 80, 112]) { // on the side that faces the rider
       g.fillStyle = '#c9ccd0'; g.font = 'italic 800 27px system-ui, sans-serif'; g.fillText(WORDS, 640, y); g.font = '700 22px system-ui, sans-serif'; g.fillText('Ø35 / 800', 1400, y);
       g.fillStyle = '#b3170f'; g.fillRect(520, y - 12, 9, 24); g.fillRect(752, y - 12, 9, 24); g.fillRect(1310, y - 12, 9, 24);
       g.fillStyle = '#9a9da2'; for (let i = 0; i < 6; i++) { g.fillRect(890 + i * 9, y - 8, 2, 16); g.fillRect(1112 + i * 9, y - 8, 2, 16); } // marks for centring the stem
@@ -64,6 +70,7 @@ const wheel = new THREE.Group();
   handle.add(new THREE.Mesh(tube, phong('alloy', 0xffffff, { map })));
 
   // ----- stem, top cap and headset -----
+  skip = !!baked;
   const face = V(0, 0, 0);
   rod(handle, black, V(-0.03, 0, 0), V(0.03, 0, 0), 0.0265, 0.0265, 28);
   box(handle, black, 0.042, 0.026, 0.034, 0, -0.008, 0.026, 0.1);
@@ -75,17 +82,18 @@ const wheel = new THREE.Group();
   // ----- double-crown fork with a dial on each leg -----
   for (const s of [-1, 1]) {
     const x = s * 0.078, a = on(0.03, x), mid = on(0.36, x), foot = axle.clone().setX(s * 0.066);
-    rod(handle, metal, a, mid, 0.0175); rod(handle, black, on(0.3, x), foot, 0.0265, 0.021);
+    rod(handle, metal, a, mid, 0.0175); skip = false; rod(handle, black, on(0.3, x), foot, 0.0265, 0.021); skip = !!baked;
     turned(handle, black, on(0.045, x), on(-0.1, x), [[0.001, 0], [0.0235, 0], [0.0235, 0.03], [0.021, 0.034], [0.001, 0.035]]);
     const dial = []; for (let i = 0; i <= 5; i++) dial.push([0.0185 - (i === 5 ? 0.003 : 0), i * 0.0026]);
     turned(handle, s > 0 ? blue : plastic, on(0.01, x), on(-0.1, x), [[0.001, 0], ...dial, [0.009, 0.014], [0.008, 0.0125], [0.001, 0.0125]], 14);
     rod(handle, metal, on(-0.0025, x), on(-0.006, x), 0.0045, 0.0045, 6);
-    for (const k of [0.07, 0.2]) rod(handle, black, on(k, 0), on(k, x), 0.018, 0.021, 14); // crowns
-    rod(handle, metal, axle, foot.clone().setX(s * 0.095), 0.009);
+    for (const k of [0.07, 0.2]) { skip = !!baked && k < 0.1; rod(handle, black, on(k, 0), on(k, x), 0.018, 0.021, 14); } // crowns
+    rod(handle, metal, axle, foot.clone().setX(s * 0.095), 0.009); skip = !!baked;
   }
-  rod(handle, black, on(0.4, -0.078), on(0.4, 0.078), 0.012);
+  skip = false; rod(handle, black, on(0.4, -0.078), on(0.4, 0.078), 0.012);
 
   // ----- frame: red lacquer -----
+  skip = !!baked;
   const F = (k, x = 0) => on(k, x).add(handle.position);
   rod(cockpit, red, F(0.082), F(0.19), 0.031, 0.029, 24);
   turned(cockpit, black, F(0.078), F(0.3), [[0.02, 0], [0.032, 0.001], [0.032, 0.008], [0.02, 0.009]]);
@@ -94,7 +102,7 @@ const wheel = new THREE.Group();
   flat([F(0.165), F(0.2).add(V(0, -0.09, 0.09)), F(0.2).add(V(0, -0.3, 0.3))], 0.033, 1.15);
 
   // ----- grips, brake levers, shifter, hoses -----
-  const held = makeHand();
+  const held = baked ? null : makeHand();
   for (const s of [-1, 1]) {
     const at = x => { let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (bar.getPointAt(m).x < s * x) lo = m; else hi = m; } return bar.getPointAt(lo); };
     const ribs = []; for (let i = 0; i <= 44; i++) ribs.push([0.0205 + (i % 2) * 0.0016, i / 44 * 0.128]);
@@ -116,12 +124,13 @@ const wheel = new THREE.Group();
     hand.rotation.set(0, -s * 0.29, s * 0.05);
     hand.scale.set(s, 1, 1); // the left hand is the mirror image
     handle.add(hand); gloves.push(hand);
-    hand.add(new THREE.Mesh(held.glove, glove), new THREE.Mesh(held.sleeve, sleeve));
+    if (held) hand.add(new THREE.Mesh(held.glove, glove), new THREE.Mesh(held.sleeve, sleeve)); else { hand.add(new THREE.Mesh(baked.hand.parts.hand, baked.hand.mat), new THREE.Mesh(baked.sleeve.parts.sleeve, baked.sleeve.mat)); const side = new THREE.Mesh(baked.bars.parts.side, baked.bars.mat); side.scale.x = s; handle.add(side); }
   }
   // a small black headlamp on the left of the stem, and a bell on the right
   box(handle, plastic, 0.034, 0.024, 0.062, -0.062, 0.034, -0.022); rod(handle, plastic, V(-0.071, 0, 0), V(-0.053, 0, 0), 0.0225);
   turned(handle, metal, V(0.085, 0.02, -0.004), V(0.085, 0.1, -0.004), [[0.017, 0], [0.0165, 0.006], [0.012, 0.012], [0.005, 0.0145], [0.001, 0.015]]);
 
+  skip = false; if (baked) { handle.add(new THREE.Mesh(baked.bars.parts.bars, baked.bars.mat)); const frame = new THREE.Mesh(baked.bars.parts.frame, baked.bars.mat); frame.position.copy(handle.position); cockpit.add(frame); }
   // ----- wheel: knobbly tyre, black rim, steel spokes -----
   handle.add(wheel);
   wheel.position.copy(axle);

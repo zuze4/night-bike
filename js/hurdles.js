@@ -13,9 +13,11 @@ import { pale } from './giants.js';
 import { stagShape, form } from './shades.js';
 import { place, play, footfall, scurry } from './sound.js';
 import { HURDLES } from './story.js';
+import { wild } from './wild.js';
+import { get } from './sculpted.js';
 
 // ---------- config ----------
-const WOOD = { shown: 75, bark: [0.78, 0.69, 0.58], leaf: 0x59634a, slow: 2.6 }; // metres ahead from which branches are drawn, their colours, and the speed (metres a second) below which the wheel only bumps over them
+const WOOD = { shown: DAY ? 170 : 75, bark: [0.78, 0.69, 0.58], leaf: 0x59634a, slow: 2.6 }; // metres ahead from which branches are drawn, their colours, and the speed (metres a second) below which the wheel only bumps over them
 const RUN = { from: 6.8, start: [7.5, 10], stop: 3, time: 0.7, late: 90, stay: 1.6, away: 10, half: 0.95, deep: 0.7, lane: 2.6, stride: 21, slow: 4, turn: 0.6, stand: 0.22 }; // the stag: metres from the middle of the road where it breaks out, metres ahead of the rider there (wide screen, tall screen) and where it stops, seconds in between; for how many metres it waits for a rider who is slow or staggering; seconds it stands, metres a second as it leaves, half its length and depth for the wheel, how far from the middle it may stop, how fast the legs go, the speed under which it does not come, how far it is turned up the road while it runs and when it stands (radians)
 const PIGS = { n: 5, speed: 5.6, warn: 2.5, near: 14, far: 31, step: 1.5, gap: 2.15, aside: 2, lane: 2.7, half: 0.72, deep: 0.55, shown: 11.5, stride: 24, before: 2 }; // the pigs: how many, metres a second, as above, metres from one to the next, from the middle of the gap to the pigs on each side of it, how far to the side of the rider the gap will be and how far from the middle at most, half the length and depth of one for the wheel, metres from the middle where they come out of the dark, how fast the legs go, how many run before the gap
 const FACE = [-0.8, 1.76, 0.3]; // where its eyes are
@@ -23,25 +25,33 @@ const NIGH = [0.045, 2, 17]; // so close to the lamp everything would be white: 
 const dimmed = `diffuseColor.rgb *= mix(${NIGH[0].toFixed(2)}, 1.0, smoothstep(${NIGH[1].toFixed(1)}, ${NIGH[2].toFixed(1)}, length(vFogV)));`;
 const dim = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + dimmed); }; m.customProgramCacheKey = () => 'dimmed'; return m; };
 
+const made = await get('boughs', !DAY), BOUGH = 0.9; // three broken boughs, 2 m long, and the log, from Blender (design/blender/woods.py); how bright
 const wood = [], runs = [], holes = [], herds = [], leg = { uRun: { value: 0 }, uLeg: { value: 0 } }, trot = { uRun: { value: 1 }, uLeg: { value: 0 } };
 let pigs = null, veil = null, stag = null, eyes = null, back = null;
-export const hurdles = { get stag() { return stag; }, runs, wood, holes, herds }; // for trying things out
+export const hurdles = { get stag() { return stag; }, get pigs() { return pigs; }, runs, wood, holes, herds }; // for trying things out
 export function buildHurdles() {
   if (DAY) return;
   const bark = dim(thin(new THREE.MeshStandardMaterial({ map: tex.bark, normalMap: tex.bark_n, roughness: 0.9, color: new THREE.Color(...WOOD.bark) }))), leaf = dim(thin(new THREE.MeshLambertMaterial({ map: branchTex, color: WOOD.leaf, alphaTest: 0.36, side: THREE.DoubleSide })));
   const UP = new THREE.Vector3(0, 1, 0), a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion();
   const stick = (from, to, r0, r1) => { a.set(...from); b.set(...to).sub(a); const len = b.length(); return new THREE.CylinderGeometry(r1, r0, len, 7, 2).translate(0, len / 2, 0).applyQuaternion(q.setFromUnitVectors(UP, b.normalize())).translate(a.x, a.y, a.z).toNonIndexed(); };
+  const rough = made?.material(BOUGH, q => dim(thin(q)));
   for (const [at, what, how] of HURDLES) {
     if (what === 'stag') { runs.push({ at, side: how, state: -START_Z > at ? 'gone' : 'wait', t: 0, x: 0, z: 0 }); continue; }
     if (what === 'pigs') { herds.push({ at, side: how, state: -START_Z > at ? 'gone' : 'wait', x: 0, z: 0, t: 0 }); continue; }
     if (what === 'hole') { holes.push(hole(at, how)); continue; }
-    const sticks = [], leaves = [], { spans } = how;
-    if (what === 'log') { const [[x0, x1]] = spans; sticks.push(stick([x0, 0.17, 0.12], [x1, 0.15, -0.14], 0.15, 0.12), stick([x1 - 0.5, 0.2, -0.1], [x1 - 0.2, 0.52, 0.1], 0.045, 0.02)); leaves.push(clump(4, 1).scale(0.2, 0.14, 0.2).translate(x1 - 0.3, 0.3, 0.1)); } // only its ends show
+    const sticks = [], leaves = [], solid = [], { spans } = how, put = (name, x, z, scale, turn) => { const o = new THREE.Mesh(made.parts[name], rough); o.position.set(x, 0, z); o.scale.copy(scale); o.rotation.y = turn; solid.push(o); };
+    if (what === 'log') { const [[x0, x1]] = spans; if (made) put('log', (x0 + x1) / 2, 0, new THREE.Vector3((x1 - x0) / 2.5, 1, 1), 0); else sticks.push(stick([x0, 0.17, 0.12], [x1, 0.15, -0.14], 0.15, 0.12), stick([x1 - 0.5, 0.2, -0.1], [x1 - 0.2, 0.52, 0.1], 0.045, 0.02)); leaves.push(clump(4, 1).scale(0.2, 0.14, 0.2).translate(x1 - 0.3, 0.3, 0.1)); } // only its ends show
     else {
     for (const [x0, x1] of spans) { // one long bough across the span, with side branches that stand up, and leaves still on it
       const wide = x1 - x0, inside = x => Math.min(x1, Math.max(x0, x)), n = Math.max(1, Math.round(wide / 1.7));
       for (let i = 0; i < n; i++) { // each bough lies its own way, bent twice, thick at one end
         const mid = x0 + wide * (i + 0.5) / n, way = Math.random() < 0.5 ? 1 : -1, long = Math.min(wide, rand(1.9, 2.9)) / 2, slant = rand(-0.75, 0.75), r = rand(0.055, 0.1), pts = [];
+        if (made) { // it fills the same width, turned as it fell; a second, smaller one across it
+          const turn = Math.atan2(-slant, long) * 0.8, k = long / Math.cos(turn), s = 0.75 + r * 4; put('bough' + (i + Math.floor(at)) % 3, Math.min(x1 - long, Math.max(x0 + long, mid)), 0, new THREE.Vector3(k, s, s), turn + (way < 0 ? Math.PI : 0));
+          const l = long * 0.62; put('bough' + (i + 1 + Math.floor(at)) % 3, Math.min(x1 - l, Math.max(x0 + l, mid + rand(-0.4, 0.4))), rand(-0.3, 0.3), new THREE.Vector3(l * 1.1, 0.7, 0.7), rand(-0.45, 0.45) + (way > 0 ? Math.PI : 0));
+          for (let k = 0; k < 9; k++) { const z = rand(0.24, 0.4); leaves.push(clump(5, 1).scale(z, z * 0.7, z).rotateY(rand(0, 6)).translate(inside(mid + rand(-1, 1) * long), rand(0.1, 0.4), rand(-0.6, 0.6))); }
+          continue;
+        }
         for (let k = 0; k < 5; k++) { const u = k / 4 * 2 - 1; pts.push([inside(mid + way * u * long), r + 0.05 + 0.16 * Math.sin(k * 1.9 + i) ** 2, u * slant + rand(-0.13, 0.13)]); }
         for (let k = 0; k < 4; k++) {
           const p = pts[k], e = pts[k + 1], q0 = 1 - k * 0.2; sticks.push(stick(p, e, r * q0, r * (q0 - 0.2)));
@@ -52,22 +62,22 @@ export function buildHurdles() {
     }
     }
     for (let i = 0; i < 8; i++) { const x = rand(-4.4, 4.4), z = rand(-2.5, 2.5), t = rand(0, 6.28), l = rand(0.12, 0.3); sticks.push(stick([x, 0.012, z], [x + Math.cos(t) * l, 0.015, z + Math.sin(t) * l], 0.01, 0.006)); } // crumbs that hurt nobody
-    const g = new THREE.Group(); g.add(new THREE.Mesh(mergeGeometries(sticks), bark), new THREE.Mesh(mergeGeometries(leaves), leaf)); g.position.z = -at; g.visible = false; g.traverse(o => { o.frustumCulled = false; }); scene.add(g);
+    const g = new THREE.Group(); g.add(new THREE.Mesh(mergeGeometries(sticks), bark), new THREE.Mesh(mergeGeometries(leaves), leaf), ...solid); g.position.z = -at; g.visible = false; g.traverse(o => { o.frustumCulled = false; }); scene.add(g);
     wood.push({ group: g, at, spans, gap: how.gap, done: -START_Z > at });
   }
-  const furry = (color, leg, tall) => { // tall: how high the legs reach
-  const hide = thin(new THREE.MeshLambertMaterial({ color })), T = tall.toFixed(2);
+  const furry = (color, leg, tall, made) => { // tall: how high the legs reach
+  const hide = thin(made ?? new THREE.MeshLambertMaterial({ color })), T = tall.toFixed(2);
   hide.onBeforeCompile = s => { Object.assign(s.uniforms, leg); s.vertexShader = 'uniform float uRun, uLeg; varying vec3 vHide;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     vHide = position / ${T};
-    float low = ${T} * clamp(1.0 - position.y / ${T}, 0.0, 1.0), hind = step(0.0, position.x), step0 = uLeg + hind * 2.7 + step(0.0, position.z) * 0.6; transformed.x += uRun * low * 0.62 * sin(step0); transformed.y += uRun * low * 0.2 * max(0.0, cos(step0));`);
+    float low = ${T} * clamp(1.0 - position.y / ${T}, 0.0, 1.0), hind = ${made ? 'smoothstep(-0.22, 0.22, position.x)' : 'step(0.0, position.x)'}, step0 = uLeg + hind * 2.7 + ${made ? 'smoothstep(-0.07, 0.07, position.z)' : 'step(0.0, position.z)'} * 0.6; transformed.x += uRun * low * 0.62 * sin(step0); transformed.y += uRun * low * 0.2 * max(0.0, cos(step0));`);
     s.fragmentShader = 'varying vec3 vHide; float hairs(vec3 p){ return fract(sin(dot(floor(p), vec3(12.9, 78.2, 37.7))) * 43758.5); }\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-    float grain = hairs(vHide * vec3(22.0, 90.0, 60.0)) * 0.5 + hairs(vHide * vec3(9.0, 34.0, 24.0)) * 0.5, up = smoothstep(0.8, 1.35, vHide.y);
-    diffuseColor.rgb *= (0.6 + 0.6 * grain) * mix(0.42, 1.0, smoothstep(0.1, 0.95, vHide.y)) * mix(1.15, 0.6, up * step(-0.45, vHide.x));
+${made ? '' : `    float grain = hairs(vHide * vec3(22.0, 90.0, 60.0)) * 0.5 + hairs(vHide * vec3(9.0, 34.0, 24.0)) * 0.5, up = smoothstep(0.8, 1.35, vHide.y);
+    diffuseColor.rgb *= (0.6 + 0.6 * grain) * mix(0.42, 1.0, smoothstep(0.1, 0.95, vHide.y)) * mix(1.15, 0.6, up * step(-0.45, vHide.x));`}
     ${dimmed}`); }; // coarse wet hair, dark legs and a dark back
-  hide.customProgramCacheKey = () => 'running' + T; return hide; }; // the legs swing in pairs
-  stag = new THREE.Mesh(stagShape(false), furry(0x3a291c, leg, 1));
+  hide.customProgramCacheKey = () => 'running' + T + !!made; return hide; }; // the legs swing in pairs
+  stag = wild.stag ? new THREE.Mesh(wild.stag.geo, furry(0, leg, 1, wild.stag.coat(0.6, true))) : new THREE.Mesh(stagShape(false), furry(0x3a291c, leg, 1));
   const four = [[-0.3, 0.11], [-0.36, -0.1], [0.36, 0.1], [0.3, -0.11]].map(([x, z]) => [[x, 0.42, z], [x, 0.0, z], 0.085, 0.035]);
-  pigs = new THREE.InstancedMesh(form([[[0.34, 0.52, 0], [-0.3, 0.6, 0], 0.2, 0.27], [[-0.42, 0.57, 0], [-0.72, 0.44, 0], 0.2, 0.12], [[-0.72, 0.43, 0], [-0.95, 0.35, 0], 0.1, 0.055], [[-0.5, 0.74, 0.1], [-0.54, 0.88, 0.14], 0.045, 0.015], [[-0.5, 0.74, -0.1], [-0.54, 0.88, -0.14], 0.045, 0.015], [[0.5, 0.6, 0], [0.64, 0.42, 0.02], 0.025, 0.014], ...four], [-1.05, -0.04, -0.36], [0.72, 0.95, 0.36], 0.03, 0.05), furry(0x4a3a2e, trot, 0.45), PIGS.n); pigs.visible = pigs.frustumCulled = false; scene.add(pigs);
+  pigs = wild.boar ? new THREE.InstancedMesh(wild.boar.geo, furry(0, trot, 0.45, wild.boar.coat(1, true)), PIGS.n) : new THREE.InstancedMesh(form([[[0.34, 0.52, 0], [-0.3, 0.6, 0], 0.2, 0.27], [[-0.42, 0.57, 0], [-0.72, 0.44, 0], 0.2, 0.12], [[-0.72, 0.43, 0], [-0.95, 0.35, 0], 0.1, 0.055], [[-0.5, 0.74, 0.1], [-0.54, 0.88, 0.14], 0.045, 0.015], [[-0.5, 0.74, -0.1], [-0.54, 0.88, -0.14], 0.045, 0.015], [[0.5, 0.6, 0], [0.64, 0.42, 0.02], 0.025, 0.014], ...four], [-1.05, -0.04, -0.36], [0.72, 0.95, 0.36], 0.03, 0.05), furry(0x4a3a2e, trot, 0.45), PIGS.n); pigs.visible = pigs.frustumCulled = false; scene.add(pigs);
   veil = pale(15, 5); scene.add(veil); stag.rotation.order = 'YXZ'; eyes = redEyes(0.5); eyes.gap.value = 0.055; back = pale(7, 5);
   for (const o of [stag, eyes.mesh, back]) { o.visible = o.frustumCulled = false; scene.add(o); }
 }

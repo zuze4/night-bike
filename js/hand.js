@@ -3,9 +3,10 @@
 // Right hand: x runs along the bar towards its end, y up, z towards the rider, the bar through 0.
 import * as THREE from 'three';
 import { cone, dist, melt, trace } from './melt.js';
+import { DAY } from './config.js';
 
 // ---------- config ----------
-const CELL = 0.0023;                       // metres between surface points
+const CELL = DAY ? 0.0032 : 0.0023;                       // metres between surface points
 const LOW = [-0.108, -0.078, -0.068], HIGH = [0.128, 0.078, 0.142];
 const GLOVE = 0.0016;                      // thickness of the cloth
 const WRIST = [0.05, 0.01, 0.066];

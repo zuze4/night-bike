@@ -1,12 +1,10 @@
 // Renderer, sky, light, particles and grass.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { BEND, BEND_GLSL, END_HEADING } from './route.js';
-import { QUALITY, PACE, BLOOM, EXPOSURE, SKY_KEYS, HOME_SKY, HAZE, BACK, MOON, FIELD, FIELD_AHEAD, ROAD_HALF, GRASS_N, SEEN, DUST_N, GLSL, rand, smooth, view } from './config.js';
+import { DAY, QUALITY, PACE, BLOOM, EXPOSURE, SKY_KEYS, HOME_SKY, HAZE, BACK, HOMING, MOON, FIELD, FIELD_AHEAD, ROAD_HALF, GRASS_N, SEEN, DUST_N, GLSL, rand, smooth, view } from './config.js';
 
 // ---------- renderer / scene ----------
 export const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -22,32 +20,63 @@ scene.add(camera); camera.userData.rides = true; // stays with the rider when th
 export const body = new THREE.Group(); // the rider's shoulders: carries the bicycle, and stays facing the road when the head turns
 camera.add(body);
 
-export const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(
-  view.wide, view.high, { type: THREE.HalfFloatType, samples: 2 }));
-composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(view.wide, view.high), BLOOM.strength, BLOOM.radius, BLOOM.threshold));
-composer.addPass(new OutputPass());
-const sharpen = new ShaderPass({ // brings out edges that are there; leaves the grain of the fog alone
-  uniforms: { tDiffuse: { value: null }, uDot: { value: new THREE.Vector2() }, uHow: { value: 0 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uDot; uniform float uHow; varying vec2 vUv;
-    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb, a = texture2D(tDiffuse, vUv + vec2(uDot.x, 0.0)).rgb, b = texture2D(tDiffuse, vUv - vec2(uDot.x, 0.0)).rgb, d = texture2D(tDiffuse, vUv + vec2(0.0, uDot.y)).rgb, e = texture2D(tDiffuse, vUv - vec2(0.0, uDot.y)).rgb;
-      vec3 lo = min(c, min(min(a, b), min(d, e))), hi = max(c, max(max(a, b), max(d, e))); float edge = dot(hi - lo, vec3(0.333));
-      vec3 s = c + (c * 4.0 - a - b - d - e) * 0.42 * uHow * smoothstep(0.02, 0.08, edge); vec3 room = (hi - lo) * 0.25;
-      gl_FragColor = vec4(clamp(s, max(lo - room, 0.0), hi + room), 1.0); }`, // no bright rims
+// How a picture is made: the scene into `soft`, with smoothed edges; the bicycle over it (js/night.js), into `soft` again; its glow; and one last pass that puts them together on the screen.
+// Smoothing edges is the dearest of all, so nothing else is drawn with it.
+export const soft = new THREE.WebGLRenderTarget(view.wide, view.high, { type: THREE.HalfFloatType, samples: 2 });
+export const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })); // its own pictures are never drawn to
+export const shot = { map: soft.texture };  // where the picture is just now
+class ScenePass extends Pass {
+  constructor() { super(); this.needsSwap = false; }
+  setSize(w, h) { soft.setSize(w, h); }
+  render(r) { const auto = r.autoClear; r.autoClear = false; r.setRenderTarget(soft); r.clear(); r.render(scene, camera); r.autoClear = auto; shot.map = soft.texture; }
+}
+class Glow extends UnrealBloomPass { // the same as in three.js, but the glow is kept apart, for the last pass to add
+  constructor(...a) { super(...a); this.needsSwap = false; }
+  render(r) {
+    const auto = r.autoClear, q = this.fsQuad, draw = (material, target) => { q.material = material; r.setRenderTarget(target); q.render(r); }; r.autoClear = false;
+    this.highPassUniforms.tDiffuse.value = shot.map; this.highPassUniforms.luminosityThreshold.value = this.threshold; draw(this.materialHighPassFilter, this.renderTargetBright);
+    let from = this.renderTargetBright;
+    for (let i = 0; i < this.nMips; i++) { const m = this.separableBlurMaterials[i], u = m.uniforms; u.colorTexture.value = from.texture; u.direction.value = UnrealBloomPass.BlurDirectionX; draw(m, this.renderTargetsHorizontal[i]); u.colorTexture.value = this.renderTargetsHorizontal[i].texture; u.direction.value = UnrealBloomPass.BlurDirectionY; draw(m, from = this.renderTargetsVertical[i]); }
+    const u = this.compositeMaterial.uniforms; u.bloomStrength.value = this.strength; u.bloomRadius.value = this.radius; u.bloomTintColors.value = this.bloomTintColors; draw(this.compositeMaterial, this.renderTargetsHorizontal[0]); r.autoClear = auto;
+  }
+}
+export const bloom = new Glow(new THREE.Vector2(view.wide, view.high), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
+const finish = new THREE.ShaderMaterial({ // picture and glow, as bright as a film would show them; and brings out edges that are there, but leaves the grain of the fog alone
+  uniforms: { tDiffuse: { value: null }, tGlow: { value: null }, uDot: { value: new THREE.Vector2() }, uHow: { value: 0 } }, defines: {}, depthTest: false, depthWrite: false, toneMapped: true,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse, tGlow; uniform vec2 uDot; uniform float uHow; varying vec2 vUv;
+    vec3 shown(vec2 at, vec3 glow){ return sRGBTransferOETF(vec4(ACESFilmicToneMapping(texture2D(tDiffuse, at).rgb + glow), 1.0)).rgb; }
+    void main(){ vec3 glow = texture2D(tGlow, vUv).rgb, c = shown(vUv, glow);
+      #ifdef SHARP
+        vec3 a = shown(vUv + vec2(uDot.x, 0.0), glow), b = shown(vUv - vec2(uDot.x, 0.0), glow), d = shown(vUv + vec2(0.0, uDot.y), glow), e = shown(vUv - vec2(0.0, uDot.y), glow);
+        vec3 lo = min(c, min(min(a, b), min(d, e))), hi = max(c, max(max(a, b), max(d, e))); float edge = dot(hi - lo, vec3(0.333));
+        vec3 room = (hi - lo) * 0.25; c = clamp(c + (c * 4.0 - a - b - d - e) * 0.42 * uHow * smoothstep(0.02, 0.08, edge), max(lo - room, 0.0), hi + room); // no bright rims
+      #endif
+      gl_FragColor = vec4(c, 1.0); }`,
 });
-composer.addPass(sharpen);
+class LastPass extends Pass {
+  constructor() { super(); this.needsSwap = false; this.quad = new FullScreenQuad(finish); }
+  render(r) { finish.uniforms.tDiffuse.value = shot.map; finish.uniforms.tGlow.value = bloom.renderTargetsHorizontal[0].texture; r.setRenderTarget(null); this.quad.render(r); }
+}
+for (const p of [new ScenePass(), bloom, new LastPass()]) composer.addPass(p);
 
 // ---------- picture quality ----------
 export const quality = { name: 'standard', ratio: 1, share: 1, ...QUALITY.standard };
 export function setQuality(name) {
-  Object.assign(quality, QUALITY[name] ?? QUALITY.standard, { name: QUALITY[name] ? name : 'standard', share: 1 }); seen = took = worst = next = calm = rose = tried = 0; top = 1; raised = held = 0; patience = 6; settled = false;
-  sharpen.enabled = quality.sharpen > 0; sharpen.uniforms.uHow.value = quality.sharpen;
-  for (const t of [composer.renderTarget1, composer.renderTarget2]) { t.samples = quality.samples; t.dispose(); }
+  Object.assign(quality, QUALITY[name] ?? QUALITY.standard, { name: QUALITY[name] ? name : 'standard', share: 1, eased: false }); seen = took = worst = next = calm = rose = tried = 0; back = null; top = 1; raised = held = 0; patience = 6; settled = false;
+  finish.uniforms.uHow.value = quality.sharpen; if (quality.sharpen > 0) finish.defines.SHARP = ''; else delete finish.defines.SHARP; finish.needsUpdate = true;
+  soft.samples = quality.samples; soft.dispose();
   shownAt = 1e9; // the grass is sorted out anew
   resizeView();
 }
-let shownAt = 1e9, seen = 0, took = 0, tried = 0, was = 1, settled = false, worst = 0, next = 0, calm = 0, rose = 0, top = 1, raised = 0, held = 0, patience = 6; // tried: seconds a frame took before the last cut, was: the share before it
+const KEEN = 1500; let keen = false;      // dots along the longer side while a picture of a clue is taken
+export function keenly(on) { if (keen !== on) { keen = on; resizeView(); } } // for that one picture, whatever the computer can do
+const closeUp = { on: false };
+export function lookClose(on) { // in the films, before the officer and through the telephone everything is shown at its best again, however slow the computer
+  if (on === closeUp.on) return; closeUp.on = on; if (!quality.eased) return;
+  soft.samples = on ? quality.samples : 0; soft.dispose(); quality.calm = !on || QUALITY[quality.name].calm; seen = took = worst = next = 0;
+}
+let shownAt = 1e9, seen = 0, took = 0, tried = 0, was = 1, settled = false, worst = 0, next = 0, calm = 0, rose = 0, top = 1, raised = 0, held = 0, patience = 6, back = null; // tried: seconds a frame took before the last cut, was: the share before it
 export function keepPace(dt) { // call every frame with the real time since the last: a slow computer gets fewer dots, not fewer frames, and gets them back when it has time again. A cut that does not help is taken back, as it would only blur. Answers true when this quality can do no more and is still slow
   if (dt > 0.4) { seen = took = worst = next = 0; return false; } // the page was hidden
   if (seen++ > 4) { took += dt; if (dt > worst) { next = worst; worst = dt; } else if (dt > next) next = dt; } // the first frames after a change do not count
@@ -59,10 +88,12 @@ export function keepPace(dt) { // call every frame with the real time since the 
     return false;
   }
   calm = 0;
+  if (!quality.eased && !closeUp.on && quality.share <= PACE.least + 0.06) { quality.eased = quality.calm = true; soft.samples = 0; soft.dispose(); tried = rose = 0; back = null; return false; } // before anything is felt: edges are no longer smoothed and the wet road shows every second picture
   if (each < PACE.slow) { tried = rose = 0; return false; }
   if (rose) { top = quality.share = rose; rose = 0; resizeView(); return false; } // that was too much; not again
+  if (back) { const [cut, before] = back; back = null; if (each > before * 1.12) { quality.share = cut; resizeView(); } return each > PACE.poor; } // the cut had helped after all: a screen shows only whole steps of time, which hid it
   if (settled) { if (++held >= patience) { settled = false; held = 0; patience *= 2; } return each > PACE.poor; } // something else may have kept the computer busy: tried again later, and ever more rarely
-  if (tried && each > tried * 0.97) { quality.share = was; settled = true; tried = 0; resizeView(); return each > PACE.poor; }
+  if (tried && each > tried * 0.97) { back = [quality.share, each]; quality.share = was; settled = true; tried = 0; resizeView(); return each > PACE.poor; }
   if (quality.share <= PACE.least) return each > PACE.poor;
   tried = each; was = quality.share;
   quality.share = Math.max(PACE.least, quality.share * Math.max(0.7, Math.sqrt(PACE.aim / each)));
@@ -199,10 +230,10 @@ export function addGrass(opts) { // thin blades that arch over; head carries -1 
   for (let i = 0; i < 8; i++) {
     const a = i * 2.4 + 0.3, c = Math.cos(a), s = Math.sin(a), r = 0.02 + 0.05 * (i % 3), H = 0.45 + 0.55 * ((i * 5 % 8) / 7), w = 0.0065 + 0.004 * (i % 3), lean = 0.12 + 0.3 * ((i * 3 % 8) / 7), tw = a + 1.1 + 0.8 * Math.sin(i * 9);
     const at = (side, y) => { const k = w * (1 - y * y) * side, out = r + lean * y * y; return [c * out + Math.cos(tw) * k, (y - 0.32 * lean * y * y * y) * H, s * out + Math.sin(tw) * k]; };
-    const ys = [0, 0.38, 0.74, 1];
-    for (let j = 0; j < 3; j++) {
+    const ys = DAY ? [0, 0.52, 1] : [0, 0.38, 0.74, 1], last = ys.length - 2;
+    for (let j = 0; j <= last; j++) {
       pos.push(...at(-1, ys[j]), ...at(1, ys[j]), ...at(-1, ys[j + 1])); head.push(-1, 1, -1);
-      if (j < 2) { pos.push(...at(1, ys[j]), ...at(1, ys[j + 1]), ...at(-1, ys[j + 1])); head.push(1, 1, -1); }
+      if (j < last) { pos.push(...at(1, ys[j]), ...at(1, ys[j + 1]), ...at(-1, ys[j + 1])); head.push(1, 1, -1); }
     }
   }
   return addField({ pos, head }, GRASS_N, opts);
@@ -262,7 +293,7 @@ export function updateDust(dt, x, z, dx, dz, speed, power) {
 // ---------- time of day ----------
 const mixing = list => list.map(k => ({ ...k, top: new THREE.Color(k.top), horizon: new THREE.Color(k.horizon), sun: new THREE.Color(k.sun), hemiS: new THREE.Color(k.hemiS), hemiG: new THREE.Color(k.hemiG) })), upward = mixing(SKY_KEYS), homeward = mixing(HOME_SKY);
 export function updateSky(progress, heading) { // heading: which way the rider faces, so the moon stays where it is
-  const keys = BACK.value ? homeward : upward; let i = 0;
+  const keys = HOMING.value ? homeward : upward; let i = 0;
   while (i < keys.length - 2 && progress > keys[i + 1].at) i++;
   const a = keys[i], b = keys[i + 1], t = THREE.MathUtils.clamp((progress - a.at) / (b.at - a.at), 0, 1);
   const mix = THREE.MathUtils.lerp;
@@ -276,7 +307,7 @@ export function updateSky(progress, heading) { // heading: which way the rider f
   hemi.intensity = mix(a.hemiI, b.hemiI, t);
   sun.color.copy(U.uSunCol.value);
   sun.intensity = mix(a.sunI, b.sunI, t);
-  const az = END_HEADING + MOON - heading + BACK.value * HAZE.sun_at;
+  const az = END_HEADING + MOON - heading + HOMING.value * HAZE.sun_at;
   const el = THREE.MathUtils.degToRad(mix(a.elev, b.elev, t));
   U.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   const le = Math.max(el, 0.24); // the light stays a little higher than the disc so the ground is still lit
@@ -290,9 +321,10 @@ export function updateSky(progress, heading) { // heading: which way the rider f
 export function resizeView() {
   camera.aspect = view.wide / view.high;
   camera.updateProjectionMatrix();
-  const ratio = quality.ratio = Math.min(devicePixelRatio * quality.pixels, quality.most) * quality.share * Math.min(1, Math.sqrt(view.dots / (view.wide * view.high)));
+  let ratio = quality.ratio = Math.min(devicePixelRatio * quality.pixels, quality.most) * quality.share * Math.min(1, Math.sqrt(view.dots / (view.wide * view.high)));
   const look = renderer.domElement.style; look.width = view.wide + 'px'; look.height = view.high + 'px';
+  if (keen) ratio = Math.max(ratio, Math.min(2, KEEN / Math.max(view.wide, view.high)));
   renderer.setDrawingBufferSize(view.wide, view.high, ratio); composer._pixelRatio = ratio; composer.setSize(view.wide, view.high); // everything once: each change of size holds up a frame
-  sharpen.uniforms.uDot.value.set(1 / (view.wide * ratio), 1 / (view.high * ratio));
+  finish.uniforms.uDot.value.set(1 / (view.wide * ratio), 1 / (view.high * ratio));
   U.uPointScale.value = view.high * ratio / 2;
 }

@@ -13,6 +13,7 @@ import { glimpsed, place, play, scurry } from './sound.js';
 import { bike } from './bike.js';
 import { upset } from './balance.js';
 import { RABBITS } from './story.js';
+import { wild } from './wild.js';
 
 // ---------- config ----------
 const SEEN = 37, SHOWN = 3.5;              // metres still to go when the eyes open: half as far as at the owl; how many metres before its leap the lamp finds the body
@@ -26,8 +27,9 @@ const tint = (g, paint) => { const p = g.attributes.position, a = new Float32Arr
 const skin = (cones, low, high, cell, k) => { const { pos, index } = trace((x, y, z) => { let d = 9; for (const c of cones) d = melt(d, dist(c, x, y, z), k); return d + 0.0016 * Math.sin(x * 420 + y * 190) * Math.sin(y * 350 - z * 260); }, low, high, cell), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals(); return g; };
 
 // ---------- the hare; it faces +x, its feet at 0 ----------
-const shapes = {}; let fur, shadow; // the parts are made once and shared by all of them
-{
+const shapes = {}, TONE = wild.hare ? 0.62 : 1; let fur, shadow; // the parts are made once and shared by all of them
+if (wild.hare) { Object.assign(shapes, wild.hare.parts); fur = clearer(wild.hare.coat(1)); } // made whole: each piece is moved back to its own joint in makeHare()
+else {
   const BACK = new THREE.Color(0x4a3a2a), DUSK = new THREE.Color(0x2a2019), PALE = new THREE.Color(0x877a68), INNER = new THREE.Color(0x6a4a3e), BLACK = new THREE.Color(0x040303); fur = clearer(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }));
   const coat = (c, x, y, z) => c.copy(BACK).lerp(DUSK, 0.25 + 0.5 * smooth(0.14, 0.24, y) + 0.22 * Math.abs(Math.sin(x * 6131 + y * 9173 + z * 7919))); // darker along the back, flecked
   const body = tint(skin([cone([-0.13, 0.15, 0], [0.02, 0.165, 0], 0.092, 0.075), cone([0.02, 0.165, 0], [0.12, 0.17, 0], 0.075, 0.056), cone([-0.13, 0.12, 0.05], [-0.06, 0.09, 0.066], 0.062, 0.034), cone([-0.13, 0.12, -0.05], [-0.06, 0.09, -0.066], 0.062, 0.034), cone([-0.215, 0.19, 0], [-0.24, 0.215, 0], 0.03, 0.022)], [-0.29, 0.02, -0.13], [0.2, 0.27, 0.13], 0.0095, 0.03),
@@ -40,11 +42,13 @@ const shapes = {}; let fur, shadow; // the parts are made once and shared by all
   shapes.body = body; shapes.head = mergeGeometries([face, ...beads]);
   shapes.front = (leg([[0, 0], [0.02, -0.08], [0.045, -0.135]], [0.026, 0.016, 0.013, 0.032]));
   shapes.hind = (leg([[0, 0], [-0.045, -0.075], [0.06, -0.105]], [0.044, 0.022, 0.015, 0.055]));
+}
+{
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64; const soft = g.createRadialGradient(32, 32, 2, 32, 32, 31); soft.addColorStop(0, 'rgba(0,0,0,0.95)'); soft.addColorStop(0.45, 'rgba(0,0,0,0.6)'); soft.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = soft; g.fillRect(0, 0, 64, 64);
   shadow = new THREE.CanvasTexture(c); shapes.shade = new THREE.PlaneGeometry(0.6, 0.32).rotateX(-Math.PI / 2);
 }
 function makeHare() {
-  const all = new THREE.Group(), trunk = new THREE.Group(), part = (g, x, y) => { const o = new THREE.Group(); o.add(new THREE.Mesh(g, fur)); o.position.set(x, y, 0); trunk.add(o); return o; }, eyes = redEyes(0.95);
+  const all = new THREE.Group(), trunk = new THREE.Group(), part = (g, x, y) => { const o = new THREE.Group(); const m = new THREE.Mesh(g, fur); if (wild.hare) m.position.set(-x, -y, 0); o.add(m); o.position.set(x, y, 0); trunk.add(o); return o; }, eyes = redEyes(0.95);
   trunk.add(new THREE.Mesh(shapes.body, fur)); part(shapes.head, 0.155, 0.235); const front = part(shapes.front, 0.1, 0.145), hind = part(shapes.hind, -0.13, 0.12);
   const shade = new THREE.Mesh(shapes.shade, clearer(new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false }))); shade.renderOrder = 1; // it stays on the road while the hare is in the air
   all.add(trunk); all.scale.setScalar(SIZE); shade.scale.setScalar(SIZE); eyes.gap.value = 0.085;
@@ -100,7 +104,7 @@ export function updateRabbit(dt, x, z) { // x, z: where the rider is
       if (s * at < -LEAP.gone) { scurry('away', -s * 0.7); h.all.visible = h.shade.visible = false; h.beat = 2; }
     }
   }
-  fur.color.setScalar(THREE.MathUtils.clamp(close * (0.03 + 0.007 * close), 0.16, 1.2)); // or the lamp would burn them out so close
+  fur.color.setScalar(THREE.MathUtils.clamp(close * (0.03 + 0.007 * close), 0.16, 1.2) * TONE); // or the lamp would burn them out so close
   if (beat === 2 && !left) { beat = 3; t = 0; }
   if (beat === 3 && t > STILL) { place.owl.hush = 0; beat = 0; next++; }
 }

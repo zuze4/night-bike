@@ -1,10 +1,10 @@
 // The road through the forest, and the ride along it to the viewpoint at km 30.
 import * as THREE from 'three';
-import { PARAMS, MAX_SPEED, EASY, ROAD_HALF, STEER_RATE, GOAL_Z, START_Z, MORNING, FIELD_AHEAD, ROUTE_LEN, SHOWN_LEN } from './config.js';
-import { scene, camera, body, U, updateDust, updateSky, addGrass } from './core.js';
-import { setEye, bent, turnAt, slopeAt, headingAt } from './route.js';
+import { DAY, PARAMS, MAX_SPEED, EASY, ROAD_HALF, STEER_RATE, GOAL_Z, START_Z, MORNING, BACK, FIELD_AHEAD, ROUTE_LEN, SHOWN_LEN } from './config.js';
+import { scene, camera, body, U, lookClose, updateDust, updateSky, addGrass } from './core.js';
+import { BEND, setEye, bent, turnAt, slopeAt, headingAt } from './route.js';
 import { bike, input, ride, steerWish, lookWish, bikeMotion } from './bike.js';
-import { updateBalance, fallMotion, isDown, steersHome } from './balance.js';
+import { balance, updateBalance, fallMotion, isDown, steersHome } from './balance.js';
 import { LINES } from './story.js';
 import { NO_MIRROR, wetGround, drawMirror, update as updateNight } from './night.js';
 import { buildGate, updateGate } from './gate.js';
@@ -20,12 +20,16 @@ import { buildTv, updateTv, filmTv } from './tv.js';
 import { buildStranger } from './stranger.js';
 import { buildViewpoint, updateViewpoint } from './viewpoint.js';
 import { buildGiants, updateGiants } from './giants.js';
+import { buildJungle } from './jungle.js';
+import { buildForest, updateForest } from './forest.js';
 import { buildShades, updateShades } from './shades.js';
 import { buildClues, updateClues } from './clues.js';
 import { buildHurdles, updateHurdles } from './hurdles.js';
 import { updateNavi } from './navi.js';
 import { buildWake, filmWake, skipWake, film, EYE_Z } from './wake.js';
-import { home, HOME_Z, buildHome, startHome, updateHome, mist, arrive } from './home.js';
+import { report, skipReport } from './report.js';
+import { home, canTurn, turnRound, rideRound, buildHome, startHome, updateHome, mist, arrive } from './home.js';
+import { photo, brake, updatePhoto } from './photo.js';
 
 // ---------- config ----------
 const EDGE = ROAD_HALF + 0.75;            // how far off the road the bicycle can go
@@ -53,7 +57,9 @@ const ground = (() => {
   scene.add(m); m.userData.rides = true;
   return m;
 })();
-addGrass({ cover: 'smoothstep(ROAD_HALF - 0.35, ROAD_HALF + 0.3, abs(root.x) - 0.55) * mix(0.62, 1.0, smoothstep(6.5, 8.5, abs(root.x))) * (1.0 - yard(here.x, here.y)) * (1.0 - opened(here.x, here.y)) * (1.0 - shrined(here.x, here.y))', lift: 'hill(here)' }).layers.set(NO_MIRROR);
+addGrass({ cover: 'smoothstep(ROAD_HALF - 0.35, ROAD_HALF + 0.3, abs(root.x) - 0.55) * mix(0.62, 1.0, smoothstep(6.5, 8.5, abs(root.x))) * (1.0 - bare(here.x, here.y)) * (1.0 - opened(here.x, here.y)) * (1.0 - shrined(here.x, here.y)) * (1.0 - 0.8 * hiding(here.x, here.y))', lift: 'hill(here)' }).layers.set(NO_MIRROR);
+buildJungle();
+buildForest();
 buildGate();
 buildShrine();
 buildRadios();
@@ -79,48 +85,50 @@ const motion = { x: 0, y: 0, roll: 0, pitch: 0 }, aim = new THREE.Vector3();
 export default {
   draw: drawMirror, state, // state: for trying things out
   hello: LINES[0]?.[0] === 0 ? LINES[0][1] : '', // said as the ride begins
-  film: MORNING, skip: skipWake,
+  film: MORNING, skip: () => home.on ? skipReport() : skipWake(), turnRound: () => { if (!state.finished && !photo.on && balance.state === 'up') turnRound(); },
   update(dt, t, hud) {
     if (MORNING && !home.on) { if (input.enabled && (film.done || PARAMS.has('back'))) { startHome(hud); state.z = home.z; } else return morning(dt, t, hud); }
-    const back = home.on; if (back) bike.tired = Math.min(bike.tired, 0.6); // nobody wears out on the way down
+    const back = home.on, round = back && home.round > 0; if (back) bike.tired = Math.min(bike.tired, 0.6); // nobody wears out on the way down
     const nudge = updateBalance(dt, state.lateral, hud, state.finished), down = isDown();
-    ride(dt, down ? 0 : steerWish(), state.finished || down ? false : null, slopeAt(state.z));
+    ride(dt, down || photo.on || round ? 0 : steerWish(), state.finished || down || photo.on || round ? false : null, slopeAt(state.z)); if (back) brake(dt); if (round) rideRound(dt, state, hud);
     const sp = bike.speed / MAX_SPEED;
-    const pull = EASY || down || state.finished || steersHome() ? 0 : -turnAt(state.z) * bike.speed * bike.speed * BEND_OUT.pull * (input.byFinger && !input.touching ? BEND_OUT.alone : 1);
+    const pull = EASY || down || round || state.finished || steersHome() ? 0 : -turnAt(state.z) * bike.speed * bike.speed * BEND_OUT.pull * (input.byFinger && !input.touching ? BEND_OUT.alone : 1);
     const across = bike.steer * STEER_RATE * Math.min(1, sp * 2.2) + pull + bike.push;
     state.lateral += (across + nudge) * dt;
     state.lateral = THREE.MathUtils.clamp(state.lateral, -EDGE, EDGE);
     if (state.finished) state.lateral += (-2.7 - state.lateral) * Math.min(1, dt * 0.12 * bike.speed); // rolls to a stop beside the terrace
-    state.z -= bike.speed * dt;
-    if (!state.finished && state.z <= (back ? HOME_Z : GOAL_Z)) { state.finished = true; hud.finish(); }
+    state.z -= bike.speed * dt * Math.cos(home.yaw);
+    const end = back ? home.end : GOAL_Z;
+    if (!state.finished && !round && state.z <= end) { state.finished = true; hud.finish(); }
 
-    place.along = back ? 1 - THREE.MathUtils.clamp(state.z / GOAL_Z, 0, 1) : state.z / GOAL_Z; place.look = state.turn;
+    place.along = BACK.value ? 1 - THREE.MathUtils.clamp(state.z / GOAL_Z, 0, 1) : state.z / GOAL_Z; place.look = state.turn;
     setEye(state.z);
     bikeMotion(motion);
     fallMotion(motion);
     const x = state.lateral;
     camera.position.set(x + motion.x, motion.y, state.z);
     state.lookUp += ((state.finished ? LOOK_END : LOOK) - state.lookUp) * Math.min(1, dt * 1.2);
-    bent(x * 0.6 + (camera.aspect < 1 ? GLANCE_NARROW : GLANCE) * place.glance * (back ? -1 : 1), 0, state.z - LOOK_AHEAD, aim);
+    bent(x * 0.6 + (camera.aspect < 1 ? GLANCE_NARROW : GLANCE) * place.glance * (BACK.value ? -1 : 1), 0, state.z - LOOK_AHEAD, aim);
     aim.y = aim.y * NOD + state.lookUp;
     camera.lookAt(aim);
     state.lean += (turnAt(state.z - 4) * bike.speed * bike.speed * LEAN - state.lean) * Math.min(1, dt * 3);
     camera.rotateZ(motion.roll - state.lean); if (motion.pitch) camera.rotateX(motion.pitch);
-    state.turn += (lookWish() * TURN - state.turn) * Math.min(1, dt * TURN_SPEED);
+    state.turn += ((photo.on ? 0 : lookWish()) * TURN - state.turn) * Math.min(1, dt * TURN_SPEED);
     camera.rotateY(-state.turn); if (body.parent === camera) body.rotation.y = state.turn; // the head turns, the bicycle does not
     state.yaw += ((state.finished || down ? 0 : Math.atan2(across, Math.max(bike.speed, 4)) * YAW) - state.yaw) * Math.min(1, dt * 3.5);
-    camera.rotateY(-state.yaw);
+    camera.rotateY(-state.yaw - home.yaw);
+    if (back) updatePhoto(dt, hud, !state.finished && !round && balance.state === 'up' && home.t > 0.5); if (back) hud.canTurn(canTurn() && !state.finished && !photo.on && balance.state === 'up');
     hud.tired(bike.tired);
-    if (state.finished && !isDown()) if (back) arrive(dt, hud); else filmTv(dt, t, hud);
+    if (state.finished && !isDown()) if (back) arrive(dt, t, hud, state); else filmTv(dt, t, hud);
 
-    hud.distance(Math.max(0, Math.round((state.z - (back ? HOME_Z : GOAL_Z)) * SHOWN_LEN / ROUTE_LEN)));
+    hud.distance(Math.max(0, Math.round((state.z - end) * SHOWN_LEN / ROUTE_LEN)));
     if (!back && nextLine < LINES.length && -state.z >= LINES[nextLine][0]) hud.say(LINES[nextLine++][1]);
 
     ground.position.z = Math.round(state.z / GROUND.step) * GROUND.step;
     U.uOrigin.value.set(x, state.z - FIELD_AHEAD);
-    updateSky(THREE.MathUtils.clamp(state.z / GOAL_Z, 0, 1), headingAt(state.z));
+    updateSky(back ? home.day : THREE.MathUtils.clamp(state.z / GOAL_Z, 0, 1), headingAt(state.z));
     updateDust(dt, x, state.z - 2.4, 0, -1, bike.speed, sp * 0.25);
-    if (back) { updateHome(dt, t, x, state.z, hud); updateNight(dt, t, state.z); mist(state.z); return; }
+    if (back) { lookClose(photo.on || report.on); updateHome(dt, t, x, state.z, hud); updateNight(dt, t, state.z); updateForest(state.z); mist(state.z); return; }
     updateGate(dt, t, x, state.z - 1.2, bike.speed);
     updateShrine(dt, t, state.z);
     updateRadios(t, state.z);
@@ -131,14 +139,14 @@ export default {
     updateFriend(dt, t, state.z);
     updateViewpoint(state.z);
     updateGiants(dt, t, state.z); if (!state.finished) { updateShades(dt, t, x, state.z); updateHurdles(dt, t, x, state.z); } updateClues(state.z); updateNavi(dt, state.z, x);
-    updateNight(dt, t, state.z);
+    updateNight(dt, t, state.z); updateForest(state.z);
     updateTv(dt, t, state.z);
   },
 };
 function morning(dt, t, hud) { // the film at the viewpoint: nobody rides
   const x = -6, z = EYE_Z; place.along = z / GOAL_Z; setEye(z);
-  filmWake(dt, t, hud);
+  lookClose(true); filmWake(dt, t, hud); BEND.uBeam.value.z = DAY.film;
   ground.position.z = Math.round(z / GROUND.step) * GROUND.step; U.uOrigin.value.set(x, z - FIELD_AHEAD);
   updateSky(1, headingAt(z)); updateDust(dt, x, GOAL_Z - 20, 0, -1, 0, 0);
-  updateViewpoint(z); updateNight(dt, t, z);
+  updateViewpoint(z); updateNight(dt, t, z); updateForest(z);
 }

@@ -206,6 +206,65 @@
   @media (max-height:420px){#navi{height:138px;width:116px} #navibtn{top:14px;left:112px}}
   #home:focus-visible{outline:2px solid #fff;outline-offset:2px}
   #bell{right:16px;bottom:calc(150px + env(safe-area-inset-bottom));width:60px;height:60px;font-size:28px}
+  /* the telephone on the way back (js/photo.js) */
+  #cam{display:none;right:16px;bottom:calc(226px + env(safe-area-inset-bottom));width:60px;height:60px;z-index:1;align-items:center;justify-content:center}
+  body.homeward:not(.end) #title.gone ~ #cam{display:flex}
+  body.homeward.offer #talk{bottom:calc(6vh + 74px + env(safe-area-inset-bottom))} body.homeward #step{white-space:nowrap}
+  #about{display:none;right:16px;bottom:calc(302px + env(safe-area-inset-bottom));width:60px;height:60px;z-index:1;align-items:center;justify-content:center}
+  body.homeward:not(.end) #title.gone ~ #about{display:flex} #about:disabled{opacity:.4} #about:focus-visible{outline:3px solid #ffc52e;outline-offset:2px}
+  #cam svg,#about svg{width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+  #cam:focus-visible,#finder button:focus-visible,#print:focus-visible,#album button:focus-visible{outline:3px solid #ffc52e;outline-offset:2px}
+  body.photo .hud,body.photo #bell,body.photo #sound,body.photo #full,body.photo #talk{visibility:hidden}
+  #finder{display:none;position:fixed;inset:0;z-index:2;touch-action:none;cursor:grab}
+  body.photo #finder{display:block}
+  #finder i{position:absolute;width:34px;height:34px;border:solid rgba(255,255,255,.9);border-width:2px 0 0 2px;left:9%;top:9%;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+  #finder i:nth-of-type(2){left:auto;right:9%;border-width:2px 2px 0 0} #finder i:nth-of-type(3){top:auto;bottom:9%;border-width:0 0 2px 2px} #finder i:nth-of-type(4){top:auto;left:auto;right:9%;bottom:9%;border-width:0 2px 2px 0}
+  #finder::after{content:"";position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+  #finder.blink::after{animation:blink .22s ease-out}
+  @keyframes blink{0%{opacity:.85}100%{opacity:0}}
+  #finder button,#album .shut{border:0;cursor:pointer;color:#fff;font:600 16px system-ui,sans-serif;touch-action:manipulation}
+  #finder .shoot{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));width:74px;height:74px;margin-left:-37px;border-radius:50%;background:#fff;border:5px solid rgba(20,28,32,.75);box-shadow:0 0 0 3px #fff}
+  #finder .shoot:active{transform:scale(.93)}
+  #finder .shut,#album .shut{min-height:44px;padding:0 20px;border-radius:22px;background:rgba(20,28,32,.72)}
+  #finder .shut{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top))}
+  #finder .book{position:absolute;left:18px;bottom:calc(32px + env(safe-area-inset-bottom));width:62px;height:62px;padding:0;border:2px solid #fff;border-radius:12px;background:#111;overflow:visible}
+  #finder .book[hidden]{display:none}
+  #finder .book img{display:block;width:100%;height:100%;object-fit:cover;border-radius:10px}
+  #finder .book b{position:absolute;right:-9px;top:-9px;min-width:24px;height:24px;border-radius:12px;background:#ffc52e;color:#16231f;font:700 14px/24px system-ui,sans-serif} #finder .book b:empty{display:none}
+  #print{position:fixed;left:50%;top:44%;z-index:4;width:max-content;max-width:min(78vw,560px);padding:10px 10px 12px;border:0;border-radius:3px;background:#f4f2ea;color:#16231f;cursor:pointer;opacity:0;visibility:hidden;transform:translate(-50%,-46%) rotate(-1.4deg) scale(.94);transition:opacity .25s,transform .35s,visibility .25s;box-shadow:0 14px 44px rgba(0,0,0,.45)}
+  #print.show{opacity:1;visibility:visible;transform:translate(-50%,-50%) rotate(-1.4deg)}
+  #print img{display:block;max-width:100%;max-height:46vh}
+  #print span{display:none;padding:12px 6px 2px;font:600 clamp(17px,2.4vw,20px)/1.5 system-ui,sans-serif;text-wrap:balance}
+  #print.clue span{display:block}
+  #album{display:none;position:fixed;inset:0;z-index:3;overflow:auto;padding:20px max(20px,calc(50vw - 460px)) 90px;background:rgba(14,20,22,.95);color:#eef2f0;touch-action:pan-y}
+  #album.show{display:block}
+  #album h2{margin:4px 0 14px;font:700 24px/1.4 system-ui,sans-serif} #album h3{margin:22px 0 10px;font:600 17px/1.4 system-ui,sans-serif;color:#b9c4c2} #album h3[hidden]{display:none}
+  #album :is(.found,.given,.others){display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;align-items:start}
+  #album .others{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+  #album div button{padding:0;border:0;background:none;color:inherit;text-align:left;font:500 15px/1.45 system-ui,sans-serif;cursor:pointer}
+  #album div button:disabled{aspect-ratio:4/3;border:1px dashed rgba(200,212,214,.35);border-radius:6px;cursor:default}
+  #album img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px} #album span{display:block;padding-top:6px}
+  #album .fresh{width:min(300px,70vw);margin-bottom:20px} #album .fresh[hidden],#album .others[hidden]{display:none}
+  #album .drop{min-height:44px;padding:0 14px!important;margin-top:6px;border:1px solid rgba(200,212,214,.4)!important;border-radius:22px} #album .drop.sure{background:#b3261e;border-color:#b3261e!important;color:#fff}
+  #album .shut{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#ffc52e;color:#16231f}
+  #splash{display:none;position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none} #splash.run{display:block;animation:run 3.6s ease-in forwards} @keyframes run{0%{opacity:0}4%{opacity:1}45%{opacity:.85}100%{opacity:0;transform:translateY(5%)}}
+  #news{position:fixed;left:50%;top:calc(86px + env(safe-area-inset-top));z-index:2;box-sizing:border-box;width:min(340px,calc(100% - 168px));padding:12px 16px 14px;border-radius:18px;background:rgba(244,246,246,.95);color:#16231f;font:500 16px/1.5 system-ui,sans-serif;box-shadow:0 10px 34px rgba(0,0,0,.3);opacity:0;visibility:hidden;transform:translate(-50%,-26px);transition:opacity .3s,transform .4s,visibility .3s;pointer-events:none}
+  #news.show{opacity:1;visibility:visible;transform:translate(-50%,0)} #news b{font-weight:700} #news i{float:right;font:400 13px/24px system-ui,sans-serif;color:#5d6967} #news p{margin:5px 0 0;clear:both;text-wrap:pretty}
+  @media (max-height:480px){#news{top:calc(12px + env(safe-area-inset-top))}} @media (max-width:480px){#news{width:calc(100% - 156px)} #news i{float:none;display:block;line-height:1.4}}
+  body:is(.film,.photo,.end) #news{visibility:hidden}
+  #proof{display:none;position:fixed;left:0;right:0;bottom:calc(min(7.5vh,46px) + 14px + env(safe-area-inset-bottom));z-index:2;margin:auto;width:max-content;max-width:calc(100% - 24px);grid-template-columns:repeat(7,minmax(0,116px));gap:8px}
+  body.proof #proof{display:grid} body.proof #talk{bottom:calc(min(7.5vh,46px) + 26px + var(--proof,90px) + env(safe-area-inset-bottom))} body.proof #talk i{display:none}
+  #proof button{position:relative;padding:3px;border:0;border-radius:3px;background:#f4f2ea;cursor:pointer;touch-action:manipulation;transition:transform .15s,opacity .3s} #proof img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+  #proof button b{display:none} @media (hover:hover){#proof button b{display:block;position:absolute;left:6px;top:6px;min-width:20px;border-radius:10px;background:rgba(20,28,32,.72);color:#fff;font:600 13px/20px system-ui,sans-serif;text-align:center} #proof button:enabled:hover{transform:translateY(-5px)}}
+  body.asked #skip{display:none!important} #proof .none{grid-column:1/-1;justify-self:center;min-height:44px;padding:0 22px;border-radius:22px;background:rgba(20,28,32,.8);color:#fff;font:600 16px/1.4 system-ui,sans-serif}
+  #proof button b[hidden]{display:none!important}
+  #proof button:disabled{opacity:.32;cursor:default} #proof button:focus-visible{outline:3px solid #ffc52e;outline-offset:2px;transform:translateY(-5px)}
+  @media (max-width:640px) and (min-aspect-ratio:0/1) and (max-aspect-ratio:1/1){#proof{width:auto;left:12px;right:12px;grid-template-columns:repeat(4,1fr)}}
+  #proof.many{gap:6px;grid-template-columns:repeat(8,minmax(0,92px))} @media (max-height:480px){#proof.many{grid-template-columns:repeat(8,minmax(0,68px))}}
+  @media (max-width:640px) and (max-aspect-ratio:1/1){#proof.many{grid-template-columns:repeat(4,1fr)}}
+  body.film #print{top:40%} body.film #print img{max-height:38vh;margin:auto}
+  #card div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px} #card img{height:clamp(52px,10vh,84px);border:3px solid #f4f2ea}
+  @media (max-height:480px){#cam{right:88px;bottom:calc(24px + env(safe-area-inset-bottom))}#about{right:160px;bottom:calc(24px + env(safe-area-inset-bottom))}#print img{max-height:56vh}}
 </style>
 </head>
 <body>
@@ -221,8 +280,9 @@
   <footer id="credit"></footer>
 </div>
 <div id="speed" class="hud"><b id="spd">0</b><small>km/h</small></div>
-<div id="goal" class="hud">จุดชมวิว กม.30 อีก <span id="rem" style="font-variant-numeric:tabular-nums">30000</span> ม.</div>
+<div id="goal" class="hud"><span id="to">จุดชมวิว กม.30</span> อีก <span id="rem" style="font-variant-numeric:tabular-nums">30000</span> ม.</div>
 <div id="tired" class="hud">ความเหนื่อย<i></i></div>
+<button id="about" class="round hud" aria-label="กลับรถ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V10a5 5 0 0 1 10 0v7M13.4 13.6 17 17.4l3.6-3.8" stroke-linecap="round"/></svg></button>
 <button id="home" class="round hud" aria-label="กลับหน้าแรก"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.6h4.6"/></svg><span>กลับหน้าแรก?</span></button>
 <button id="full" class="round" aria-label="เต็มจอ" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="more" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="less" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
 <div id="lids"></div><div id="bars"></div>
@@ -255,7 +315,7 @@ if (document.documentElement.classList.contains('day')) { // the name, drawn in 
   document.querySelector('#title h1').innerHTML = `<svg viewBox="-9 -9 492 118" role="img" aria-label="${TITLE.name}">${LETTERS.map(([x, d]) => `<path transform="translate(${x})" d="${d}"/>`).join('')}</svg>`;
 }
 document.querySelector('#title > p').textContent = TITLE.line;
-if (document.documentElement.classList.contains('day') && !new URLSearchParams(location.search).has('start')) { document.querySelector('#title > small').innerHTML = 'แตะเพื่ออ่านบทพูดต่อ หรือใช้ Space<br>แตะค้างเพื่อปั่น ลากซ้ายขวาเพื่อเลี้ยว หรือใช้ W A S D<br>แนะนำให้ใส่หูฟัง'; $('start').textContent = 'เริ่มเล่น'; } // the film comes first; riding is not told of until there is riding
+if (document.documentElement.classList.contains('day') && !new URLSearchParams(location.search).has('start')) { document.querySelector('#title > small').innerHTML = 'แตะเพื่ออ่านบทพูดต่อ หรือใช้ Space<br>แตะค้างเพื่อปั่น ลากซ้ายขวาเพื่อเลี้ยว หรือใช้ W A S D<br>หยุดถ่ายรูปได้ทุกที่ ด้วยปุ่มกล้อง หรือ C และกลับรถได้ทุกที่<br>แนะนำให้ใส่หูฟัง'; $('start').textContent = 'เริ่มเล่น'; } // the film comes first; riding is not told of until there is riding
 $('credit').textContent = TITLE.credit; $('stamp').textContent = TITLE.stamp;
 Object.assign(document.querySelector('#paper a'), { textContent: PAPER.title, href: PAPER.link });
 document.querySelector('#paper p').textContent = PAPER.text;
@@ -321,7 +381,7 @@ pick(quality);
 // ---------- HUD ----------
 const sub = $('sub'), hintBox = $('hint'), $spd = $('spd'), $rem = $('rem');
 const $tired = document.querySelector('#tired i');
-let subTimer, shownSpeed = -1, shownDist = -1, shownTired = -1, shownLids = -1;
+let subTimer, shownSpeed = -1, shownDist = -1, shownTired = -1, shownLids = -1, shownTurn = true;
 const hud = {
   say(text, ms = 2200) {
     sub.textContent = text;
@@ -340,8 +400,11 @@ const hud = {
   tired(v) { const n = Math.round(v * 100); if (n !== shownTired) $tired.style.setProperty('--k', (shownTired = n) / 100); }, // 0 fresh, 1 worn out
   talk(who, text) { const b = $('talk'); if (who) { b.children[0].textContent = who; b.children[1].textContent = text; } b.classList.toggle('show', !!who); }, // what somebody says; stays until the next
   lids(k) { const n = Math.round(k * 100); if (n === shownLids) return; shownLids = n; const l = $('lids'); l.style.setProperty('--k', n / 100); l.classList.toggle('shut', n < 2); l.classList.toggle('open', n >= 160); }, // the rider's eyelids: 0 shut, 1.6 wide open
-  card([text, small]) { const c = $('card'), s = document.createElement('small'); s.textContent = small; c.replaceChildren(text, s); document.body.classList.add('over'); },
-  homeward() { document.body.classList.remove('film', 'offer'); document.body.classList.add('homeward'); }, // the film is over, the way back begins
+  card([text, small], pictures = []) { const c = $('card'), s = document.createElement('small'), d = document.createElement('div'); s.textContent = small; for (const p of pictures) { const i = new Image(); i.src = p.src; i.alt = p.note; d.append(i); } c.replaceChildren(text, s, d); document.body.classList.add('over'); },
+  canTurn(yes) { if (yes !== shownTurn) $('about').disabled = !(shownTurn = yes); },
+  toward(text) { $('to').textContent = text; }, // which end of the road the metres are counted to
+  resume() { document.body.classList.remove('end'); }, // it was not the end
+  homeward(text) { $('to').textContent = text; document.body.classList.remove('film', 'offer'); document.body.classList.add('homeward'); }, // the film is over, the way back begins
   finish() { document.body.classList.add('end'); },
   over() { $('end').style.display = 'flex'; },
 };
@@ -354,6 +417,7 @@ async function boot() {
   const [{ composer, scene, camera, U, backdrop, resizeView, keepPace, setQuality: set }, { bike, input, resizeBike }, { updateSound, soundsReady }, { default: world }, { Clock }] =
     await Promise.all([import('./js/core.js'), import('./js/bike.js'), import('./js/sound.js'), import('./js/road.js'), import('three')]);
   input.enabled = false; // until the start button
+  { const b = $('about'); b.addEventListener('mousedown', e => e.preventDefault()); b.onclick = () => { b.blur(); world.turnRound(); }; addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey) world.turnRound(); }); }
   if (world.film) { document.body.classList.add('film'); $('skip').onclick = () => { $('skip').blur(); world.skip(); }; }
   setQuality = set;
   setQuality(quality);

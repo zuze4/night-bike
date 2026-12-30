@@ -6,10 +6,12 @@ import { MOBILE, smooth } from './config.js';
 import { cone, dist, melt, trace } from './melt.js';
 import { covered, skeletonGlove } from './assets.js';
 import { rod, ball, paint, limb } from './friend.js';
+import { NEW, dressMan } from './rider-baked.js';
 
 // ---------- config (metres; x to his right, y up, he faces -z) ----------
 const FINE = MOBILE ? 1.4 : 1;                                 // how coarse the skin is
-const TONE = { skin: 0x84624e, red: 0x855746, nail: 0xa58674, hair: 0x14100d, dark: 0x1b1d20, tights: 0x26292d, seam: 0x15171a, scarf: 0x24282c, glove: 0x1d1e20, sleeve: 0x1f2124, sock: 0x17181a, stripe: 0xb9bab6, shoe: 0xc4c5c1, sole: 0x2b2c2d, shell: 0x1d1f22, lens: 0x0c0f11, glare: 0x8397a6 };
+const OWN = { skin: 0x84624e, red: 0x855746, nail: 0xa58674, hair: 0x14100d, dark: 0x1b1d20, tights: 0x26292d, seam: 0x15171a, scarf: 0x24282c, glove: 0x1d1e20, sleeve: 0x1f2124, sock: 0x17181a, stripe: 0xb9bab6, shoe: 0xc4c5c1, sole: 0x2b2c2d, shell: 0x1d1f22, lens: 0x0c0f11, glare: 0x8397a6 };
+let TONE = OWN, wide = 0; // what is being sculpted now: his own colours, or another man's (buildCyclist(other)), and how loose the clothes are
 const KIT = { blue: 0x25436c, deep: 0x111b2e, white: 0xb6babc }; // the jersey: one half blue, the other white, turned about below the dark band
 const LEG = { hip: [0.092, -0.03, 0], thigh: 0.43, shin: 0.425, ankle: 0.098 }, ARM = { at: [0.171, 0.376, 0.005], upper: 0.29, fore: 0.262 }, NECK = [0, 0.475, -0.012];
 const POSE = { // the middle of the hips, how far the back leans, where the hands hang; bent: down over the rider, the left hand on the knee
@@ -35,7 +37,7 @@ function torso() { // from the waist (0) to the collar
     cone([s * 0.074, -0.13, 0.008], [s * 0.06, 0.12, -0.004], 0.121, 0.101), cone([s * 0.06, 0.12, -0.002], [s * 0.075, 0.31, 0.004], 0.101, 0.103), cone([s * 0.05, 0.27, -0.034], [s * 0.066, 0.32, -0.03], 0.072, 0.07),
     cone([s * 0.07, 0.388, 0.008], [s * 0.152, 0.377, 0.006], 0.066, 0.058), cone([s * 0.156, 0.374, 0.005], [s * 0.188, 0.315, 0.004], 0.058, 0.054));
   p.push(cone([0, 0.4, 0.012], [0, 0.462, -0.004], 0.075, 0.058)); for (const x of [-0.06, 0, 0.06]) p.push(cone([x, 0.02, 0.1], [x, 0.085, 0.098], 0.03, 0.027)); // the collar, and the pockets at the back
-  const field = (x, y, z) => { let d = 9; for (const q of p) d = melt(d, dist(q, x, y, z), 0.055); return Math.max(d < 0.05 ? d + 0.55 * folds(x, y, z) : d, -0.085 - y + 0.012 * Math.min(1, Math.abs(x) / 0.12)); }; // cut off straight at the hem
+  const field = (x, y, z) => { let d = 9; for (const q of p) d = melt(d, dist(q, x, y, z), 0.055); d -= wide; return Math.max(d < 0.05 ? d + 0.55 * folds(x, y, z) : d, -0.085 - y + 0.012 * Math.min(1, Math.abs(x) / 0.12)); }; // cut off straight at the hem
   return skin(field, [-0.29, -0.18, -0.17], [0.29, 0.54, 0.17], 0.0095 * FINE, () => 0xffffff, 0.022); // its colours: jersey()
 }
 function jersey(mat) { // the colours are drawn for every dot of the screen, so that their edges stay sharp; vO: metres, as in torso()
@@ -64,7 +66,7 @@ function shoeForm() { // from the ankle; the toes point to -z
 }
 function hips() { // from the waist down into the legs
   const p = []; for (const s of [-1, 1]) p.push(cone([s * 0.055, 0.03, 0.006], [s * 0.07, -0.02, 0.016], 0.094, 0.1), cone([s * 0.082, -0.03, 0.01], [s * 0.095, -0.12, -0.004], 0.092, 0.084));
-  return skin((x, y, z) => { let d = 9; for (const q of p) d = melt(d, dist(q, x, y, z), 0.035); return d + 0.5 * folds(x, y, z); }, [-0.2, -0.22, -0.13], [0.2, 0.14, 0.14], 0.01 * FINE, () => TONE.tights, 0.03);
+  return skin((x, y, z) => { let d = 9; for (const q of p) d = melt(d, dist(q, x, y, z), 0.035); d -= wide * 0.7; return d + 0.5 * folds(x, y, z); }, [-0.2, -0.22, -0.13], [0.2, 0.14, 0.14], 0.01 * FINE, () => TONE.tights, 0.03);
 }
 function head() { // from the bottom of the neck
   const bare = [], hair = [], scarf = [], both = (list, a, b, ra, rb) => { for (const s of [-1, 1]) list.push(cone([s * a[0], a[1], a[2]], [s * b[0], b[1], b[2]], ra, rb)); };
@@ -98,7 +100,7 @@ function handForm(grip) {
   const T = [[0.02, -0.022, -0.012], [mix(0.05, 0.04, grip), mix(-0.054, -0.056, grip), mix(-0.03, -0.045, grip)], [mix(0.066, 0.034, grip), mix(-0.083, -0.076, grip), mix(-0.041, -0.074, grip)], [mix(0.073, 0.014, grip), mix(-0.107, -0.084, grip), mix(-0.049, -0.094, grip)]], thumb = [cone(T[0], T[1], 0.0165, 0.0125), cone(T[1], T[2], 0.0118, 0.0105), cone(T[2], T[3], 0.0105, 0.0085)];
   for (let j = 0; j < 3; j++) lines.push([T[j], T[j + 1]].map(p => [p[0] + 0.010, p[1] + 0.003, p[2] + 0.004]));
   tips.push([T[3][0] + 0.007, T[3][1], T[3][2] + 0.003, 0.009]);
-  palm.push(cone([0.021, -0.028, -0.01], [0.03, -0.055, -0.016], 0.0165, 0.0165), cone([-0.022, -0.03, -0.008], [-0.027, -0.068, -0.009], 0.0155, 0.014)); for (const s of [-1, 1]) palm.push(cone([s * 0.0125, 0.055, 0], [s * 0.0125, -0.006, 0], 0.0212, 0.0195));
+  palm.push(cone([0.021, -0.028, -0.01], [0.03, -0.055, -0.016], 0.0165, 0.0165), cone([-0.022, -0.03, -0.008], [-0.027, -0.068, -0.009], 0.0155, 0.014)); for (const s of [-1, 1]) palm.push(cone([s * 0.0125, wide ? 0.012 : 0.055, 0], [s * 0.0125, -0.006, 0], 0.0212, 0.0195));
   const field = (x, y, z) => { let p = 9, f = 9; for (const q of palm) p = melt(p, dist(q, x, y, z), 0.012); for (const g of fingers) { let d = 9; for (const q of g) d = melt(d, dist(q, x, y, z), 0.003); f = melt(f, d, 0.0012); } let t = 9; for (const q of thumb) t = melt(t, dist(q, x, y, z), 0.005); return melt(melt(p, f, 0.008), t, 0.011); };
   return { field, tips, lines };
 }
@@ -119,24 +121,34 @@ export const standard = (roughness, o = {}) => new THREE.MeshStandardMaterial({ 
 export const GRIPS = [0, 0.5, 1];                              // the hand is made three times, from open to closed
 export const pickGrip = (hands, grip) => { const k = Math.round(grip * (hands.length - 1)); for (let i = 0; i < hands.length; i++) hands[i].visible = i === k; };
 export const shade = () => { const w = 64, k = document.createElement('canvas'); k.width = k.height = w; const g = k.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(0.5, 'rgba(0,0,0,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(k), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, opacity: 0.55 }); }; // the soft dark under what stands on the ground
-export function buildCyclist() {
+const FRESH = () => ({ legs: [], arms: [], k: 0, reach: 0, grip: 0, look: { yaw: 0, pitch: 0, tilt: 0 }, hand: V(0, 0, 0), axis: V(0, 1, 0), thumb: V(0, 1, 0), hold: 0, step: 0, left: V(0, 0, 0), leftReach: 0, leftAxis: V(0, 1, 0), leftThumb: V(1, 0, 0) });
+export function buildCyclist(other = null) { // other: { tone, wide, shirt(material), hat(skull, add), eyes }: another man of the same build, see js/officer.js
+  if (NEW && !other) return buildNew(); TONE = other ? { ...OWN, ...other.tone } : OWN; wide = other?.wide ?? 0; const plain = !!other;
   const g = new THREE.Group(), trunk = new THREE.Group(), pelvis = new THREE.Group(), skull = new THREE.Group(), cloth = covered(standard(0.85), 'cloth'), flesh = standard(0.55), dull = standard(0.6), add = (to, geo, mat) => { const m = new THREE.Mesh(geo, mat); to.add(m); return m; };
   g.rotation.order = skull.rotation.order = 'YXZ'; g.add(pelvis); pelvis.add(trunk); trunk.position.y = 0.055;
-  add(pelvis, hips(), cloth); add(trunk, torso(), jersey(covered(standard(0.8), 'cloth'))); trunk.add(skull); skull.position.set(...NECK); add(skull, head(), flesh); add(skull, glasses(), standard(0.12, { metalness: 0.1, side: THREE.DoubleSide }));
+  add(pelvis, hips(), cloth); add(trunk, torso(), (other?.shirt ?? jersey)(covered(standard(0.8), 'cloth'))); trunk.add(skull); skull.position.set(...NECK); add(skull, head(), flesh); if (plain) other.hat(skull, add); else {
+  add(skull, glasses(), standard(0.12, { metalness: 0.1, side: THREE.DoubleSide }));
   const hat = add(skull, roadHelmet(), standard(0.32, { side: THREE.DoubleSide })); hat.position.set(0, 0.192, -0.004); hat.rotation.x = -0.05; hat.scale.setScalar(1.0);
   const strap = add(skull, mergeGeometries([-1, 1].flatMap(s => [rod([s * 0.09, 0.19, -0.03], [s * 0.079, 0.075, -0.018], 0.004, TONE.dark), rod([s * 0.09, 0.19, 0.05], [s * 0.079, 0.075, -0.018], 0.004, TONE.dark), rod([s * 0.079, 0.075, -0.018], [s * 0.035, 0.012, -0.058], 0.004, TONE.dark)])), dull); strap.name = 'strap';
-  const thigh = mergeGeometries([limb(LEG.thigh, k => [mix(0.091, 0.054, k), 0, TONE.tights, 0.001 + 0.0012 * smooth(0.8, 1, k)]), ball(0, -LEG.thigh, -0.001, 0.0542, TONE.tights)]); // long tights
-  const shin = mergeGeometries([limb(LEG.shin, k => { const sock = k > 0.86; return [mix(0.0535, 0.033, smooth(0.1, 0.8, k)) + 0.009 * Math.exp(-(((k - 0.27) / 0.16) ** 2)) + (sock ? 0.0025 : 0), 0.02 * Math.exp(-(((k - 0.27) / 0.18) ** 2)), k > 0.845 ? sock ? TONE.sock : TONE.seam : TONE.tights, sock ? 0 : 0.0009]; }), ...[0.9].map(k => paint(new THREE.CylinderGeometry(0.0375, 0.0372, 0.007, 24, 1, true).translate(0, -LEG.shin * k, 0), TONE.stripe)), ball(0, -LEG.shin, 0, 0.037, TONE.sock)]);
+  }
+  const thigh = mergeGeometries([limb(LEG.thigh, k => [mix(0.091, 0.054, k) + wide * k * 1.4, 0, TONE.tights, 0.001 + 0.0012 * smooth(0.8, 1, k) + wide * 0.12]), ball(0, -LEG.thigh, -0.001, 0.0542 + wide * 1.4, TONE.tights)]); // long tights
+  const shin = mergeGeometries([limb(LEG.shin, k => { const sock = k > (plain ? 0.62 : 0.86); if (plain) return sock ? [mix(0.056, 0.044, smooth(0.62, 0.95, k)), 0.008, TONE.sock, 0.0008] : [0.0535 + wide * 1.4 + 0.012 * smooth(0.3, 0.55, k) - 0.02 * smooth(0.56, 0.62, k), 0.008, TONE.tights, 0.003]; return [mix(0.0535, 0.033, smooth(0.1, 0.8, k)) + 0.009 * Math.exp(-(((k - 0.27) / 0.16) ** 2)) + (sock ? 0.0025 : 0), 0.02 * Math.exp(-(((k - 0.27) / 0.18) ** 2)), k > 0.845 ? sock ? TONE.sock : TONE.seam : TONE.tights, sock ? 0 : 0.0009]; }), ...(plain ? [] : [0.9]).map(k => paint(new THREE.CylinderGeometry(0.0375, 0.0372, 0.007, 24, 1, true).translate(0, -LEG.shin * k, 0), TONE.stripe)), ball(0, -LEG.shin, 0, 0.037, TONE.sock)]);
   const shoe = shoeForm();
-  const upper = limb(ARM.upper, k => k < 0.66 ? [mix(0.057, 0.05, k / 0.66) + 0.003 * smooth(0.5, 0.66, k), 0, k > 0.6 ? KIT.white : KIT.blue, 0.0015] : [mix(0.043, 0.039, (k - 0.66) / 0.34), 0, TONE.sleeve]), fore = mergeGeometries([ball(0, 0, 0, 0.0393, TONE.sleeve), limb(ARM.fore, k => [mix(0.039, 0.0285, smooth(0.15, 1, k)) + 0.004 * Math.exp(-(((k - 0.2) / 0.16) ** 2)), 0, TONE.sleeve, 0.0009])]); // sun sleeves on arms and legs
-  const man = { group: g, pelvis, trunk, skull, legs: [], arms: [], k: 0, reach: 0, grip: 0, look: { yaw: 0, pitch: 0, tilt: 0 }, hand: V(0, 0, 0), axis: V(0, 1, 0), thumb: V(0, 1, 0), hold: 0, step: 0 };
+  const upper = limb(ARM.upper, k => plain ? [mix(0.057, 0.047, k) + wide * 0.8, 0, TONE.sleeve, 0.0028] : k < 0.66 ? [mix(0.057, 0.05, k / 0.66) + 0.003 * smooth(0.5, 0.66, k), 0, k > 0.6 ? KIT.white : KIT.blue, 0.0015] : [mix(0.043, 0.039, (k - 0.66) / 0.34), 0, TONE.sleeve]), fore = mergeGeometries([ball(0, 0, 0, 0.0393 + (plain ? 0.0077 + wide * 0.8 : 0), TONE.sleeve), limb(ARM.fore, k => plain ? k < 0.9 ? [mix(0.047, 0.036, k) + wide * 0.8, 0, TONE.sleeve, 0.0024] : [0.0385 + wide * 0.4, 0, TONE.seam] : [mix(0.039, 0.0285, smooth(0.15, 1, k)) + 0.004 * Math.exp(-(((k - 0.2) / 0.16) ** 2)), 0, TONE.sleeve, 0.0009])]); // sun sleeves on arms and legs
+  const man = { ...FRESH(), group: g, pelvis, trunk, skull }; 
   for (const s of [1, -1]) {
     man.legs.push({ s, thigh: add(g, thigh, cloth), shin: add(g, shin, cloth), shoe: add(g, shoe, dull) });
-    const wrist = new THREE.Group(); g.add(wrist); const hands = s > 0 ? GRIPS.map(k => add(wrist, bareHand(k), flesh)) : [add(wrist, gloved(0.42, true), standard(0.7))]; if (s < 0) wrist.scale.x = -1;
+    const wrist = new THREE.Group(); g.add(wrist); if (plain) add(wrist, ball(0, 0.02, 0, 0.0345, TONE.seam, 1, 1, 0.95), dull); const hands = s > 0 ? GRIPS.map(k => add(wrist, bareHand(k), flesh)) : [plain ? add(wrist, bareHand(-0.18), flesh) : add(wrist, gloved(0.42, true), standard(0.7))]; if (s < 0) wrist.scale.x = -1;
     man.arms.push({ s, upper: add(g, upper, cloth), fore: add(g, fore, flesh), wrist, hands });
   }
   const dark = shade(), under = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.0).rotateX(-Math.PI / 2), dark); under.position.y = 0.012; under.renderOrder = 1; g.add(under);
   const mats = new Set(); g.traverse(o => { o.frustumCulled = false; if (o.material && o.material !== dark) mats.add(o.material); }); man.mats = [...mats]; g.visible = false; pose(man, 0); return man; // mats: to stand in the light or against it
+}
+
+function buildNew() { // the same bones, in the body from Blender (js/rider-baked.js)
+  const g = new THREE.Group(), bare = to => { const o = new THREE.Group(); to.add(o); return o; }, pelvis = bare(g), trunk = bare(pelvis), skull = bare(trunk); g.rotation.order = skull.rotation.order = 'YXZ'; trunk.position.y = 0.055; skull.position.set(...NECK);
+  const man = { ...FRESH(), group: g, pelvis, trunk, skull }; for (const s of [1, -1]) { man.legs.push({ s, thigh: bare(g), shin: bare(g), shoe: bare(g) }); const wrist = bare(g); if (s < 0) wrist.scale.x = -1; man.arms.push({ s, upper: bare(g), fore: bare(g), wrist, hands: [] }); }
+  dressMan(man, GRIPS.length); const under = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.0).rotateX(-Math.PI / 2), shade()); under.position.y = 0.012; under.renderOrder = 1; under.frustumCulled = false; g.add(under); g.visible = false; pose(man, 0); return man;
 }
 
 // ---------- pose ----------
@@ -159,9 +171,9 @@ export function pose(man, t) { // k: 0 upright, 1 bent down; reach: how far the 
     bend(a, b, LEG.thigh, LEG.shin, KNEE.set(l.s * 0.25, 0.1, -1)); bone(l.thigh, a, mid); bone(l.shin, mid, b); l.shoe.position.copy(b); l.shoe.rotation.set(-0.3 * lift, -l.s * 0.2, 0);
   });
   man.arms.forEach((l, i) => {
-    const hang = i ? A.left : A.right, down = i ? B.left : B.right; shoulder(man, i, S); b.set(mix(hang[0], down[0], k), mix(hang[1], down[1], k) + 0.004 * breath, mix(hang[2], down[2], k)); if (!i) b.lerp(man.hand, man.reach);
-    bend(S, b, ARM.upper, ARM.fore, HANG.set(l.s * 0.5, -0.5, 0.75)); bone(l.upper, S, mid); bone(l.fore, mid, b);
-    l.wrist.position.copy(b); way.copy(mid).sub(b).normalize(); turnHand(l.wrist, way, HANG.set(-l.s * (1 - man.reach * (i ? 0 : 1)) * 0.6, i ? 0 : man.reach * 0.9, -1)); if (l.s < 0) l.wrist.rotateY(Math.PI);
+    const hang = i ? A.left : A.right, down = i ? B.left : B.right; shoulder(man, i, S); b.set(mix(hang[0], down[0], k), mix(hang[1], down[1], k) + 0.004 * breath, mix(hang[2], down[2], k)); if (!i) b.lerp(man.hand, man.reach); else if (man.leftReach) b.lerp(man.left, man.leftReach);
+    bend(S, b, ARM.upper, ARM.fore, i && man.leftReach ? HANG.set(-0.3, -1, 0.2) : HANG.set(l.s * 0.5, -0.5, 0.75)); bone(l.upper, S, mid); bone(l.fore, mid, b);
+    l.wrist.position.copy(b); way.copy(mid).sub(b).normalize(); turnHand(l.wrist, way, HANG.set(-l.s * (1 - man.reach * (i ? 0 : 1)) * 0.6, i ? 0 : man.reach * 0.9, -1)); if (l.s < 0) { if (man.leftReach) turnHand(l.wrist, man.leftAxis, man.leftThumb); else l.wrist.rotateY(Math.PI); }
     if (!i && man.hold > 0) { q.copy(l.wrist.quaternion); turnHand(l.wrist, man.axis, man.thumb); l.wrist.quaternion.slerp(q, 1 - man.hold); }
   });
   pickGrip(man.arms[0].hands, man.grip);

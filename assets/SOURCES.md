@@ -53,3 +53,9 @@ Everything else is CC0 (public domain): free to use, change and sell, no credit 
 - "Crows_02.wav" by Q.K., https://freesound.org/s/56234/
 
 `menu-wide.webp`, `menu-tall.webp`: original, pictures taken inside this game with the helmet and gloves modelled in `design/menu.js`.
+
+## Made in Blender for this game
+`gate.glb`, `gate-wood.webp`, `gate-stone.webp`, `gate-light.webp`, `gate-shade.webp`: our own, written by `design/blender/gate.py`; no pictures or models of others in them.
+`forest-spray.webp`, `forest-trees.webp` and their outlines (`-a`): our own, drawn by `design/blender/forest.py` from `leaves.webp`, `bark.webp` and `cedar.webp` above (CC0).
+
+`her-ride*`, `her-head*`, `other-ride*` (`design/blender/man.py`; the face is invented), `lamp*` (`design/blender/clue.py`), `bars*`, `hand*`, `sleeve*` (`cockpit.py`), `slab*`, `rocks*`, `fallen-*`, `tv*` (`view.py`), `tree-*`, `boughs*`, `leaf*` (`woods.py`), `house*`, `yard*`, `dress*` (`holy.py`), `wayside*` (`wayside.py`), `hare*`, `stag*`, `owl*`, `boar*`, `squirrel*`, `snake*`, `bat*` (`design/blender/beasts.py`, `beasts2.py`, `beasts3.py`): our own, no pictures or models of others in them.

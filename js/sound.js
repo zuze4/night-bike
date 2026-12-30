@@ -55,6 +55,7 @@ export const place = {
   owl: { hush: 0, low: 0 },              // the scene with the owl: how far the forest has gone quiet, and the deep rumble (0 to 1)
   chase: { left: 0, length: 1, side: 1, near: 0 }, // steps running after the rider: seconds left, how long in all, which side, and how close (0 to 1)
   radio: { near: 0, side: 1, ahead: 99, sound: 'laugh', id: 0 }, // the nearest dropped radio: how loud (0 to 1), its side, metres still to go, what is on it
+  lorry: { k: 0, pan: 0, rate: 1 },      // the pickup of the morning: how near (0 to 1), its side, how high its engine sounds
   engine: 0, passed: 0,                  // the motorcycle: 0 not there, up to 1 right beside the rider; then passed goes from 0 to 1 as it dies away ahead
   tv: { near: 0, signal: 0, scare: false, snow: 0 }, // the television at the end: how close, how clear, and whether the rider has cried out; snow: 1 when the station is lost again
   ring: null,                            // called when the bicycle bell rings
@@ -186,6 +187,15 @@ const RECIPES = {
     const a = blank(0.9); for (const [t, g] of [[0, 1], [0.21, 0.5], [0.36, 0.3], [0.47, 0.16]]) { strike(a, t, [[190, 1, 0.05], [310, 0.6, 0.035], [720, 0.25, 0.015]], g); const s0 = Math.floor(t * RATE); for (let i = 0; i < 900; i++) a[s0 + i] += g * 0.4 * noise() * Math.exp(-i / 110); } return level(a, 0.8);
   },
 };
+if (DAY) Object.assign(RECIPES, {
+  diesel: () => { // an old diesel with four cylinders, and its tyres on the wet road
+    const beats = 160, step = Math.round(RATE / 62), a = new Float32Array(beats * step), n = a.length; for (let j = 0; j < beats; j++) { const g = [1, 0.8, 0.94, 0.74][j % 4] * rand(0.92, 1.08); for (let i = 0; i < step * 5; i++) { const q = i / RATE; a[(j * step + i) % n] += g * (Math.sin(TAU * 62 * q) * Math.exp(-q / 0.03) + 0.6 * Math.sin(TAU * 124 * q + 1) * Math.exp(-q / 0.02) + 0.35 * Math.sin(TAU * 410 * q) * Math.exp(-q / 0.006) + 0.3 * noise() * Math.exp(-q / 0.003)); } }
+    const hiss = band(Float32Array.from({ length: n }, noise), 1500, 0.5); for (let i = 0; i < n; i++) a[i] = Math.tanh(a[i] * 0.7) + 0.5 * hiss[i]; return level(a, 0.8); },
+  horn: () => { const a = blank(0.3); for (let i = 0; i < a.length; i++) { const t = i / RATE; let v = 0; for (const f of [415, 498]) for (let k = 1; k < 9; k++) v += Math.sin(TAU * f * k * t + k) / k ** 0.8 * (k > 2 && k < 6 ? 1.3 : 0.8); a[i] = Math.tanh(v * 0.5) * Math.min(1, t * 90) * Math.min(1, (0.3 - t) * 28); } return level(a, 0.6); },
+  spray: () => { const a = blank(1.5); for (let i = 0; i < a.length; i++) { const t = i / RATE; a[i] = noise() * Math.min(1, t * 16) * Math.exp(-t * 3.4); } const b = band(a, 1300, 0.5), c = band(a, 4200, 0.7); for (let i = 0; i < a.length; i++) a[i] = b[i] + 0.6 * c[i]; for (let k = 0; k < 26; k++) strike(a, rand(0.25, 1.2), [[rand(1200, 3800), 1, 0.006]], rand(0.02, 0.08)); return level(a, 0.8); },
+  flap: () => { const a = blank(0.12); for (let i = 0; i < a.length; i++) { const t = i / RATE; a[i] = noise() * Math.sin(Math.min(1, t / 0.12) * Math.PI) ** 2; } return level(band(a, 520, 0.6), 0.8); },
+  buzz: () => { const a = blank(0.4); for (let i = 0; i < a.length; i++) { const t = i / RATE; a[i] = (Math.sin(TAU * 172 * t) + 0.5 * Math.sin(TAU * 344 * t) + 0.28 * Math.sin(TAU * 860 * t)) * (0.8 + 0.2 * Math.sin(TAU * 31 * t)) * Math.min(1, t * 60) * Math.min(1, (0.4 - t) * 40); } return level(a, 0.7); },
+});
 const rest = () => new Promise(r => setTimeout(r, 0));
 const bank = {};
 let ctx = null, out, wet, valley, on = true, ready = false;
@@ -329,6 +339,17 @@ export function owlCall(pan) { // the owl at km 12, close by: one of the recorde
   const [start, len] = WILD.screech.clips[1], s = new AudioBufferSourceNode(ctx, { buffer: zoo, playbackRate: 0.96 }), p = new StereoPannerNode(ctx, { pan });
   s.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 9000 })).connect(new GainNode(ctx, { gain: 0.42 })).connect(p).connect(out); p.connect(new GainNode(ctx, { gain: 0.35 })).connect(valley); s.start(0, start, len);
 }
+export function near(name, i, gain, pan, rate = 1) { // one of the animals of WILD close by
+  const w = WILD[name], from = w.file ? more[w.file] : zoo; if (!from || !ctx || !on || ctx.state !== 'running') return;
+  const [start, len] = w.clips[i % w.clips.length], s = new AudioBufferSourceNode(ctx, { buffer: from, playbackRate: rate }), g = new GainNode(ctx, { gain }), p = new StereoPannerNode(ctx, { pan }), long = Math.min(len, 3.2), t = ctx.currentTime;
+  g.gain.setValueAtTime(gain, t + long * 0.7); g.gain.linearRampToValueAtTime(0, t + long); s.connect(g).connect(p).connect(out); p.connect(new GainNode(ctx, { gain: 0.35 })).connect(valley); s.start(t, start, long);
+}
+export const thud = (gain, pan) => { if (gain > 0.01) play('knock', gain, pan, 0.3, 0.1); }; // the foot of something heavy
+let diesel = null;
+function pickup() { // the engine of the lorry: louder and clearer as it comes
+  const { k, pan, rate } = place.lorry; if (!diesel) { if (!k) return; const s = new AudioBufferSourceNode(ctx, { buffer: bank.diesel, loop: true }), dull = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 300 }), g = new GainNode(ctx, { gain: 0 }), p = new StereoPannerNode(ctx, { pan: 0 }); s.connect(dull).connect(g).connect(p).connect(out); p.connect(new GainNode(ctx, { gain: 0.25 })).connect(wet); s.start(); diesel = { s, dull: dull.frequency, g: g.gain, p: p.pan }; }
+  set2(diesel.g, 0.5 * k, 0.07); set2(diesel.dull, 260 + 4600 * k); set2(diesel.p, pan, 0.08); set2(diesel.s.playbackRate, rate, 0.1); if (!k) { diesel.s.stop(ctx.currentTime + 1.5); diesel = null; }
+}
 export function ringBell() { start(); play('bell', 0.34, -0.15, rand(0.99, 1.01), 0.12); place.ring?.(); }
 
 const set2 = (p, v, slow = 0.1) => p.setTargetAtTime(v, ctx.currentTime, slow);
@@ -366,6 +387,7 @@ function onAir() {
   } else if (r.sound === 'bell') { set2(box.hiss, RADIO.hiss * 1.5, 0.05); set2(box.voice.gain, 0.22); set2(box.murk.frequency, 2600); }
   else set2(box.hiss, RADIO.hiss * (talks ? 0.35 : 1.6), 0.05);
   if (r.sound === 'bell') { if (now > box.next && r.ahead < 32) { hush(); box.src = new AudioBufferSourceNode(ctx, { buffer: bank.bell, playbackRate: 0.95 }); box.src.connect(box.murk); box.src.start(now); box.next = now + 5.5; } return; }
+  if (r.sound === 'still') return; // nobody talks on it any more
   if (!tape || talks || r.ahead > RADIO.starts[r.sound] || now < box.next) return;
   const list = RADIO.clips[r.sound], [from, len] = list[box.turn[r.sound]++ % list.length], playbackRate = r.sound === 'music' ? 0.93 : rand(0.92, 1); // the music runs a little slow, like a tired tape
   hush(); box.src = new AudioBufferSourceNode(ctx, { buffer: tape, playbackRate }); if (r.sound !== 'music') { box.voice.gain.cancelScheduledValues(0); box.voice.gain.value = RADIO.laugh; box.murk.frequency.cancelScheduledValues(0); box.murk.frequency.value = 6000; } box.src.connect(box.murk); box.src.start(r.sound === 'music' ? now + 0.5 : 0, from, len);
@@ -461,7 +483,7 @@ export function updateSound(dt) {
     loops.rumble.gain.setTargetAtTime(place.owl.low * LEVEL.rumble, ctx.currentTime, place.owl.low ? 0.12 : 0.03); // it stops at once
     set('howl', (0.6 + 0.4 * sp) * wind);
     set('ranat', place.shrine); // the first music of the game, a wooden xylophone far off at the shrine
-    fromBehind();
+    fromBehind(); if (DAY) pickup();
     onAir();
     if (place.dawn) birdsong();
     const t = ctx.currentTime;

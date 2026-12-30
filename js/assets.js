@@ -1,7 +1,7 @@
 // Photographed surfaces and scanned plants for the night road (assets, all CC0), and the shapes built around them.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MOBILE } from './config.js';
+import { MOBILE, FOREST, WOODS } from './config.js';
 import { renderer } from './core.js';
 import { getFile, getPicture } from './load.js';
 import { boneLines } from './hand.js';
@@ -16,9 +16,10 @@ const load = async (name, colour = true) => {
   return t;
 };
 const PICTURES = ['asphalt', 'cedar', 'bark', 'litter', 'leather', 'fern', 'shrub', 'sorrel', 'weed'];
+const PLANTS = FOREST || WOODS ? 'plants-day' : 'plants'; // with fewer triangles (design/blender/plants.py)
 export const tex = {};
 const [bin, list] = await Promise.all([
-  getFile('plants.bin'), getFile('plants.json').then(b => JSON.parse(new TextDecoder().decode(b))),
+  getFile(PLANTS + '.bin'), getFile(PLANTS + '.json').then(b => JSON.parse(new TextDecoder().decode(b))),
   ...PICTURES.flatMap(n => [load(n).then(t => { tex[n] = t; }), load(n + '_n', false).then(t => { tex[n + '_n'] = t; })]),
   ...['leaves', 'fallen'].map(n => load(n).then(t => { tex[n] = t; })),
 ]);
@@ -34,8 +35,18 @@ for (const k in list) plants[k] = list[k].map(e => {
   return g;
 });
 
+// pictures drawn in Blender (js/forest.js): the colour, and the outline from a second picture; put together by hand, as a canvas forgets the colour of what cannot be seen
+const pixels = async (name, W, H) => { const at = await getPicture(name + '.webp'), im = await new THREE.ImageLoader().loadAsync(at), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H); URL.revokeObjectURL(at); return g.getImageData(0, 0, W, H).data; };
+async function cutout(name, W, H, outline = true) {
+  const [a, b] = await Promise.all([pixels(name, W, H), outline ? pixels(name + '-a', W, H) : null]); if (b) for (let i = 0; i < a.length; i += 4) a[i + 3] = b[i];
+  const t = new THREE.DataTexture(new Uint8Array(a.buffer), W, H); t.flipY = true; t.wrapS = outline ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+export const cutouts = {};
+if (FOREST) { const k = MOBILE ? 2 : 1; [cutouts.spray, cutouts.trees, cutouts.wall] = await Promise.all([cutout('forest-spray', 1024 / k, 1024 / k), cutout('forest-trees', 2048 / k, 2048 / k), cutout('forest-wall', 2048 / k, 1024 / k, false).catch(() => null)]); }
+if (WOODS) { const k = MOBILE ? 2 : 1; [cutouts.spray, cutouts.trees] = await Promise.all([cutout('forest-spray', 1024 / k, 1024 / k), cutout('forest-trees', 2048 / k, 2048 / k)]); }
+
 // a leafy branch composed from the photographed single leaves
-export const branchTex = (() => {
+export const branchTex = cutouts.spray ?? (() => {
   const S = MOBILE ? 512 : 1024, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d', { willReadFrequently: true }), im = tex.leaves.image, k = S / 1024, cell = im.width / 3;
   let seed = 5; const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };

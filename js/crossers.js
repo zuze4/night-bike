@@ -1,5 +1,5 @@
 // Small animals that cross the road in front of the rider: a squirrel that darts over, and a snake that slides past the front wheel.
-// js/story.js says where (CROSSINGS). One at a time; both are sculpted in code.
+// js/story.js says where (CROSSINGS). One at a time; both come from js/wild.js, and the ones sculpted here are shown without it.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rand, smooth } from './config.js';
@@ -10,18 +10,21 @@ import { play, scurry } from './sound.js';
 import { bike } from './bike.js';
 import { upset } from './balance.js';
 import { CROSSINGS } from './story.js';
+import { wild } from './wild.js';
 
 // ---------- config ----------
 const SQUIRREL = { size: 2, speed: 6.5, from: 6.4, ahead: 8, stride: 0.8, hop: 0.035, fear: 0.5 }; // larger than life, or it would be missed; metres a second; metres from the road centre where it starts; metres before the wheel when it crosses the rider's line; length of a bound, and how far the feet leave the road in it; how much it frightens
 const SNAKE = { long: 2.1, thick: 0.046, seen: 32, speed: 1.7, least: 0.8, most: 4, clear: -0.8, aim: 11, wave: 0.19, every: 0.95, fear: 0.55 }; // metres from nose to tail as it lies; metres before it when it sets off; its speed, and between what it may change so that it lies across the rider's way when they get there, with so much of its tail still to come (steer to the side it came from, or stop); how far off it stops minding where the rider is; how wide and how long its bends are
 
+const TONE = { squirrel: 0.5, snake: 0.34 }; // how much of their colour is left
 const tint = (g, paint) => { const p = g.attributes.position, a = new Float32Array(p.count * 3), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { paint(c, p.getX(i), p.getY(i), p.getZ(i)); c.toArray(a, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 const mix = (c, a, b, k) => c.copy(a).lerp(b, k);
 
 // ---------- the squirrel; it faces +x ----------
 let shade;
 const squirrel = new THREE.Group(), trunk = new THREE.Group(), tail = new THREE.Group(), front = new THREE.Group(), hind = new THREE.Group();
-{
+if (wild.squirrel) { const p = wild.squirrel.parts, fur = clearer(wild.squirrel.coat(TONE.squirrel)); trunk.add(new THREE.Mesh(p.body, fur)); tail.add(new THREE.Mesh(p.tail, fur)); front.add(new THREE.Mesh(p.front, fur)); hind.add(new THREE.Mesh(p.hind, fur)); }
+else {
   const BACK = new THREE.Color(0x2e231b), BELLY = new THREE.Color(0x5a4d3e), TIP = new THREE.Color(0x120d0a), DARK = new THREE.Color(0x060505), fuzz = (x, y, z) => 0.0016 * (Math.sin(x * 900 + y * 400) * Math.sin(y * 700 - z * 500) + Math.sin(z * 800 + x * 300));
   const skin = (cones, low, high, cell, k, rough) => { const f = (x, y, z) => { let d = 9; for (const c of cones) d = melt(d, dist(c, x, y, z), k); return d + fuzz(x, y, z) * rough; }, { pos, index } = trace(f, low, high, cell), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals(); return g; };
   const fur = clearer(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
@@ -32,6 +35,8 @@ const squirrel = new THREE.Group(), trunk = new THREE.Group(), tail = new THREE.
   const legs = (a, b, c2, r) => { const parts = [-1, 1].map(s => skin([cone([0, 0, s * 0.024], [a, b, s * 0.027], r, r * 0.55), cone([a, b, s * 0.027], [c2, b - 0.012, s * 0.027], r * 0.55, r * 0.4)], [-0.04, -0.08, -0.05], [0.05, 0.02, 0.05], 0.0055, 0.008, 0.4)); return tint(mergeGeometries(parts), c => c.copy(BACK)); };
   const bare = g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; };
   trunk.add(new THREE.Mesh(mergeGeometries([bodyShape, ...eyes.map(bare)]), fur)); tail.add(new THREE.Mesh(tailShape, fur)); front.add(new THREE.Mesh(legs(0.006, -0.044, 0.02, 0.012), fur)); hind.add(new THREE.Mesh(legs(-0.012, -0.046, 0.016, 0.014), fur));
+}
+{
   tail.position.set(-0.082, 0.078, 0); front.position.set(0.045, 0.06, 0); hind.position.set(-0.055, 0.052, 0); trunk.add(tail, front, hind);
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64; const soft = g.createRadialGradient(32, 32, 2, 32, 32, 31); soft.addColorStop(0, 'rgba(0,0,0,0.95)'); soft.addColorStop(0.45, 'rgba(0,0,0,0.6)'); soft.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = soft; g.fillRect(0, 0, 64, 64);
   shade = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.2).rotateX(-Math.PI / 2), clearer(new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }))); shade.position.set(-0.05, 0.007, 0); shade.renderOrder = 1; // it darkens the road under it, or it would seem to fly
@@ -42,7 +47,7 @@ const squirrel = new THREE.Group(), trunk = new THREE.Group(), tail = new THREE.
 const uHead = { value: 0 };
 let snake;
 {
-  const N = 210, M = 14, L = SNAKE.long, pos = [], nor = [], col = [], index = [], c = new THREE.Color(), NET = new THREE.Color(0x0b0a08), SADDLE = new THREE.Color(0x2b251b), SIDE = new THREE.Color(0x54482f), BELLY = new THREE.Color(0x5e5745);
+  const N = wild.snake ? -1 : 210, M = 14, L = SNAKE.long, pos = [], nor = [], col = [], index = [], c = new THREE.Color(), NET = new THREE.Color(0x0b0a08), SADDLE = new THREE.Color(0x2b251b), SIDE = new THREE.Color(0x54482f), BELLY = new THREE.Color(0x5e5745);
   for (let i = 0; i <= N; i++) {
     const s = L * (i / N) ** 1.15, r = SNAKE.thick * (s < 0.14 ? 0.72 * Math.sqrt(smooth(0, 0.05, s)) * (1 - 0.34 * smooth(0.075, 0.14, s)) : 0.475 + 0.525 * smooth(0.14, 0.7, s) * (1 - 0.98 * smooth(L * 0.55, L, s)) - 0.47 * smooth(L * 0.8, L, s)), flat = s < 0.14 ? 0.62 : 0.86;
     for (let j = 0; j <= M; j++) {
@@ -53,8 +58,8 @@ let snake;
       if (i && j) { const q = i * (M + 1) + j, p = q - M - 1; index.push(p - 1, q - 1, p, p, q - 1, q); }
     }
   }
-  const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); g.setIndex(index);
-  const m = clearer(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide })), base = m.onBeforeCompile;
+  const g = wild.snake ? wild.snake.geo : new THREE.BufferGeometry(); if (!wild.snake) for (const [k, v] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); if (!wild.snake) g.setIndex(index);
+  const m = clearer(wild.snake ? wild.snake.coat(TONE.snake) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: THREE.DoubleSide })), base = m.onBeforeCompile;
   m.onBeforeCompile = s => {
     base(s); s.uniforms.uHead = uHead;
     const k = (Math.PI * 2 / SNAKE.every).toFixed(3), A = SNAKE.wave.toFixed(3);
@@ -72,6 +77,7 @@ export function buildCrossers() {
 // ---------- crossing ----------
 let next = 0, going = false, at = 0, ran = 0, shy = false, line = 0, passed = false;
 export const crossers = { squirrel, snake, get next() { return next; }, get going() { return going; } }; // for trying things out
+export const headAt = () => uHead.value;
 const done = () => { going = false; next++; squirrel.visible = snake.visible = false; };
 export function updateCrossers(dt, x, z) { // x, z: where the rider is
   while (!going && next < CROSSINGS.length && -z > CROSSINGS[next][0]) next++;

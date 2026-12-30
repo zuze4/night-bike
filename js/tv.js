@@ -15,6 +15,7 @@ import { rockTop } from './viewpoint.js';
 import { picture, rnd, FONT } from './paint.js';
 import { TV } from './story.js';
 import { aged } from './age.js';
+import { get } from './sculpted.js';
 
 // ---------- config ----------
 const ROCK = 0;                           // it stands on this one of the BOULDERS in js/viewpoint.js: the big one beside the carved stone
@@ -29,6 +30,7 @@ const OLD = { // how the years have treated the set (js/age.js)
   wood: { size: 0.3, dirt: 0.75, streaks: 0.6, dust: 0.75, peel: 0.55, under: [0.2, 0.135, 0.085] }, metal: { size: 0.16, dirt: 0.7, streaks: 0.45, dust: 0.5, rust: 0.75 },
   plastic: { size: 0.2, dirt: 0.75, streaks: 0.6, dust: 0.5, rust: 0.25 }, black: { size: 0.2, dirt: 0.3, streaks: 0, dust: 0.7 },
 };
+const made = await get('tv', !DAY), TONE = 0.7; // from Blender (design/blender/view.py): the set, its two dials
 const COLD = new THREE.Color(0.62, 0.82, 1.0);
 
 const group = new THREE.Group(), knob = new THREE.Group();
@@ -64,6 +66,9 @@ export function buildTv() {
   if (DAY) return; // in the morning it is gone
   const { w, h, d } = BOX, y = AT.base + h / 2, set = new Map(), put = (m, ...g) => { if (!set.has(m)) set.set(m, []); set.get(m).push(...g); };
   const std = o => clearer(new THREE.MeshStandardMaterial(o)), box = (a, b, c, px, py, pz) => new THREE.BoxGeometry(a, b, c).translate(px, py, pz), disc = (r, t, px, py, pz) => new THREE.CylinderGeometry(r, r, t, 40).rotateX(Math.PI / 2).translate(px, py, pz);
+  const sx = SCREEN.x, sy = y + SCREEN.y;
+  if (made) { const m = made.material(TONE, clearer); for (const [k, py] of [['set', 0], ['knob', 0.146], ['dial', 0.022]]) { const o = new THREE.Mesh(made.parts[k], m); if (k === 'knob') { knob.position.set(0.393, y + py, -0.002); knob.add(o); group.add(knob); } else { o.position.set(k === 'set' ? 0 : 0.393, y + py, k === 'set' ? 0 : -0.002); if (k === 'dial') o.rotation.z = 0.7; group.add(o); } } }
+  else {
   const walnut = aged(std({ roughness: 0.5, map: picture(512, 256, (g, a, b) => { // grain runs along the set
     g.fillStyle = '#4a2a15'; g.fillRect(0, 0, a, b);
     for (let i = 0; i < 260; i++) { const yy = rnd(i, 1) * b, lift = 5 * rnd(i, 4); g.strokeStyle = rnd(i, 2) > 0.45 ? `rgba(18,8,3,${0.12 + 0.35 * rnd(i, 3)})` : `rgba(150,92,50,${0.08 + 0.2 * rnd(i, 3)})`; g.lineWidth = 0.6 + 1.8 * rnd(i, 5); const x0 = rnd(i, 6) * a * 0.6; g.beginPath(); g.moveTo(x0, yy); g.bezierCurveTo(x0 + 90, yy + lift, x0 + 180, yy - lift, x0 + 150 + 300 * rnd(i, 7), yy); g.stroke(); }
@@ -74,7 +79,7 @@ export function buildTv() {
   put(black, box(w * 0.78, 0.018, d * 0.74, 0, y - h / 2 - 0.008, -d * 0.46), box(0.05, 0.01, 0.05, -0.34, y - h / 2 - 0.061, -0.08), box(0.05, 0.01, 0.05, 0.34, y - h / 2 - 0.061, -0.08));
   put(black, box(w - 0.07, h - 0.07, d - 0.1, 0, y, -d / 2 - 0.05)); // everything behind the front
   // the silver mask: a frame that slopes in to the glass
-  const sx = SCREEN.x, sy = y + SCREEN.y, ring = (a, b, n, z) => Array.from({ length: 97 }, (_, i) => { const t = i / 96 * Math.PI * 2, c = Math.round(Math.cos(t) * 1e6) / 1e6, s = Math.round(Math.sin(t) * 1e6) / 1e6; return [sx + a * Math.sign(c) * Math.abs(c) ** (2 / n), sy + b * Math.sign(s) * Math.abs(s) ** (2 / n), z]; });
+  const ring = (a, b, n, z) => Array.from({ length: 97 }, (_, i) => { const t = i / 96 * Math.PI * 2, c = Math.round(Math.cos(t) * 1e6) / 1e6, s = Math.round(Math.sin(t) * 1e6) / 1e6; return [sx + a * Math.sign(c) * Math.abs(c) ** (2 / n), sy + b * Math.sign(s) * Math.abs(s) ** (2 / n), z]; });
   const rings = [ring(0.361, 0.269, 40, -0.012), ring(0.352, 0.26, 24, -0.004), ring(0.343, 0.251, 14, -0.008), ring(0.306, 0.234, 7, -0.058), ring(0.299, 0.227, 6, -0.064), ring(0.297, 0.225, 6, -0.1)], pos = [], uv = [], index = [];
   rings.forEach((l, j) => l.forEach((p, i) => { pos.push(...p); uv.push(i / 96, j / 5); if (j && i) { const a = j * 97 + i, b = a - 97; index.push(b - 1, b, a - 1, b, a, a - 1); } }));
   const mask = new THREE.BufferGeometry(); mask.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); mask.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); mask.setIndex(index); mask.computeVertexNormals(); const mn = mask.attributes.normal; for (let j = 0; j < rings.length; j++) { const a = j * 97, b = a + 96, n = new THREE.Vector3().fromBufferAttribute(mn, a).add(new THREE.Vector3().fromBufferAttribute(mn, b)).normalize(); mn.setXYZ(a, n.x, n.y, n.z); mn.setXYZ(b, n.x, n.y, n.z); } // no seam where the ring closes silver.side = THREE.DoubleSide; put(silver, mask);
@@ -90,6 +95,7 @@ export function buildTv() {
   const wheel = (to, map) => { const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.053, 0.056, 0.014, 48).rotateX(Math.PI / 2), black), front = new THREE.Mesh(new THREE.CircleGeometry(0.052, 48).translate(0, 0, 0.0075), aged(std({ map, roughness: 0.5 }), OLD.black)), hub = new THREE.Mesh(mergeGeometries([disc(0.029, 0.018, 0, 0, 0.014), box(0.015, 0.056, 0.026, 0, 0, 0.03)]), chrome); to.add(rim, front, hub); };
   knob.position.set(0.393, y + 0.146, -0.002); wheel(knob, dial(12, 2, 1)); const second = new THREE.Group(); second.position.set(0.393, y + 0.022, -0.002); second.rotation.z = 0.7; wheel(second, dial(18, 14, 4)); group.add(knob, second);
   for (const [m, list] of set) group.add(new THREE.Mesh(mergeGeometries(list), m));
+  }
   // the glass
   const glass = new THREE.PlaneGeometry(SCREEN.w, SCREEN.h, 16, 12), p = glass.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.028 * (1 - (p.getX(i) / SCREEN.w * 2) ** 2) * (1 - (p.getY(i) / SCREEN.h * 2) ** 2));
   u.uMap.value = paintShow();

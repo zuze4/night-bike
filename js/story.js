@@ -23,8 +23,72 @@ export const HOME = {
   deer: [[905, 1, 0.95, 0], [911, 1, 0.78, 2.2], [2290, -1, 1, 0.6], [2950, 1, 0.9, 0], [3790, -1, 0.95, 0], [3796, -1, 0.75, 1.8], [3802, -1, 0.85, 3.4]],
   sound: { wind: 0.7, insects: 0.15, wood: 0, low: 0, behind: false, first: ['hornbill'], wild: { hornbill: 2, monkey: 1, crow: 1 }, every: [18, 34] }, // what is heard besides the birds of the morning, like DAWN
   song: [0.35, 1],                      // how loud those birds are in the mist at the top, and once the sun is out
-  card: ['หน้าด่าน', 'รายงานเจ้าหน้าที่และสรุปเบาะแส กำลังสร้าง'], // until that is there
+  gate: ['หน้าด่าน', 'จุดชมวิว กม.30'],  // the two ends, as shown beside the metres left
+  again: ['คุณ', 'ถึง กม.30 แล้ว... ต้องกลับลงไปที่ด่าน'], // at the top, where the rider is always alone
+  back: 'ปั่นกลับลงไป',
 };
+// What happens on the way back, by lot (js/events.js): what the man says to it, and for how long; news: the message that arrives on the telephone a night too late, once in a game. The rider followed somebody ahead of them last night, and follows somebody now.
+export const EVENTS = {
+  time: 4.2,
+  elephants: ['นักปั่น', 'หยุดก่อน ช้าง... ให้เขาข้ามไปก่อน'],
+  monkeys: ['นักปั่น', 'ลิงเจ้าถิ่น เก็บของดีๆ นะ'],
+  stolen: ['นักปั่น', 'เฮ้ย มันคว้ารูปไป'],
+  fowl: ['นักปั่น', 'ไก่ป่า... มีลูกมาด้วย ค่อยๆ นะ'],
+  pack: ['กลุ่มนักปั่น', 'อรุณสวัสดิ์ครับ'],
+  knew: ['นักปั่นคนท้าย', 'อ้าวพี่ เมื่อคืนก็เห็นปั่นอยู่บนนี้'], // once in a game, to the man; he told the rider he came up at dawn
+  news: { who: 'เพื่อน', sent: 'ส่งเมื่อคืน 23:47', lines: ['หยุดรอก่อน เราอยู่ข้างหลัง', 'คนที่ปั่นนำหน้าอยู่ ไม่ใช่เรา'] },
+};
+// What the man says when he shows one of the clues (js/guide.js), and for how many seconds it can be read.
+export const POINT = { who: 'นักปั่น', time: 4, lines: ['เดี๋ยวก่อน ตรงนั้นมีอะไรอยู่นะ', 'จอดก่อน คุณเห็นนั่นไหม', 'ดูข้างหน้าตรงนั้นสิ'] };
+// What can be photographed on the way back (js/photo.js): the note that is kept with the picture, how many metres high its picture is, from how many metres away it counts, and what the man says when the telephone is down again.
+// He shows two or three of them, others each time; nothing points to the rest. He seems a helpful man, and only the helmet makes him stumble: part 3 says why. EVIDENCE_AT: what is only there by day, metres ridden on the way UP and metres from the middle of the road (js/clues.js).
+export const EVIDENCE = [
+  { id: 'bike', size: 1.25, reach: 15, note: 'จักรยานของเพื่อน ถูกซ่อนไว้หลังพุ่มไม้', said: ['นักปั่น', 'รถล้มอยู่ตรงนี้... แล้วคนขี่ไปไหนล่ะ'] },
+  { id: 'tracks', size: 5.5, reach: 14, note: 'รอยล้อมอเตอร์ไซค์ เลี้ยวเข้าไปในป่า' },
+  { id: 'radio', size: 0.56, reach: 10, note: 'วิทยุสื่อสาร ยังเปิดอยู่', said: ['นักปั่น', 'น่าจะของเจ้าหน้าที่ เดี๋ยวลองถามที่ด่านดู'] },
+  { id: 'prints', size: 1.9, reach: 12, note: 'รอยเท้าวิ่งขึ้นมาจากข้างทาง แล้วหายไปกลางถนน' },
+  { id: 'glove', size: 0.36, reach: 10, note: 'ถุงมือข้างขวา ข้างเดียว', said: ['นักปั่น', 'ถ่ายเก็บไว้นะ เผื่อเจ้าหน้าที่ถาม'] },
+  { id: 'helmet', size: 0.42, reach: 13, note: 'หมวกกันน็อกของเพื่อน', said: ['นักปั่น', 'เธอ... คงทำหล่นไว้'] },
+  { id: 'dress', size: 2.5, reach: 17, note: 'ชุดไทยที่ศาล หายไปหนึ่งชุด' },
+];
+// At the gate (js/report.js). asks: his questions; those with always come up every time, of the others `more` are drawn by lot for each new game, and they stay the same until it is over. id: the picture that answers it; then: what is said; where: what he says when the rider has no such picture and has to go back for it.
+// other and no: when a picture is no answer; the replies to what means nothing are in FAKES. again, short, none: when the rider comes back, is sent back, has nothing to show.
+const HE = 'เจ้าหน้าที่', ME = 'คุณ';
+export const REPORT = {
+  officer: HE, choose: 'เลือกรูปให้เจ้าหน้าที่ดู', lack: 'ไม่มีรูปแบบนั้น', more: 2,
+  first: [['นักปั่น', 'ผมเล่าให้เขาฟังคร่าวๆ แล้ว คุณเอารูปให้เขาดูสิ']],
+  open: [[HE, 'เพื่อนคุณหายไปตั้งแต่เมื่อคืนใช่ไหม'], [ME, 'ครับ เราปั่นขึ้นไปด้วยกันสองคน'], [HE, 'ค่อยๆ เล่า ผมจะจดไว้ทีละเรื่อง']],
+  again: [[HE, 'กลับมาแล้วเหรอ ได้อะไรเพิ่มมาบ้าง']],
+  asks: [
+    { id: 'bike', always: true, ask: 'เธออาจกลับลงไปก่อนแล้วก็ได้ มีอะไรบอกว่าเธอยังอยู่บนเขา', then: [[ME, 'จักรยานของเธอ มีคนเอาไปซ่อนไว้ข้างทาง แถว กม.27'], [HE, 'คนจะกลับบ้าน ไม่ทิ้งรถไว้บนเขาหรอก']], where: 'ถ้าเธอยังอยู่ รถก็ต้องอยู่ ลองดูข้างทางช่วงใกล้ยอดเขา' },
+    { id: 'helmet', always: true, ask: 'แล้วคุณกับเธอ คลาดกันตรงไหน', then: [[ME, 'แถว กม.8 ครับ หมอกลงแล้วผมก็มองไม่เห็นเธอ หมวกเธอตกอยู่ตรงนั้น'], [HE, 'กม.8... ไกลจากรถเธอมากเลยนะ']], where: 'ลองนึกดูว่าเห็นเธอครั้งสุดท้ายตรงไหน น่าจะแถว กม.8' },
+    { id: 'glove', ask: 'ตรงที่คลาดกัน มีของคนอื่นตกอยู่ด้วยไหม', then: [[ME, 'ถุงมือครับ ข้างขวาข้างเดียว ไม่ใช่ของเธอ'], [HE, 'ใหญ่กว่ามือผู้หญิงนะ... เก็บรูปนี้ไว้ให้ดี']], where: 'กลับไปดูบนถนนแถว กม.8 ให้ละเอียดอีกที' },
+    { id: 'prints', ask: 'เธออาจเดินหลงเข้าป่าไปเองหรือเปล่า', then: [[ME, 'รอยเท้านี้วิ่งขึ้นมาจากข้างทาง แล้วหายไปกลางถนน'], [HE, 'คนหลงทางเขาเดิน ไม่ได้วิ่ง... เธอหนีอะไรมา']], where: 'พื้นยังเปียกอยู่ ถ้าเธอเดินผ่านก็ต้องมีรอย ลองดูแถว กม.10' },
+    { id: 'tracks', always: true, ask: 'ถ้ามีคนพาเธอไป ก็ต้องมีรถ แต่เมื่อคืนไม่มีรถผ่านด่านสักคัน', then: [[ME, 'มีรอยล้อมอเตอร์ไซค์ เลี้ยวจากถนนเข้าไปในป่า'], [HE, 'ทางนั้นไม่มีในแผนที่ มีแต่พวกลักลอบล่าสัตว์ที่ใช้กัน']], where: 'รถไม่ลงมาทางนี้ ก็ต้องเลี้ยวออกข้างทาง ลองดูแถว กม.27' },
+    { id: 'radio', ask: 'พวกนั้นไม่เคยมาคนเดียว มีอะไรบอกไหมว่ามันมากันหลายคน', then: [[ME, 'วิทยุสื่อสารครับ ตกอยู่ตามทางหลายเครื่อง ยังเปิดอยู่เลย'], [HE, 'ของเจ้าหน้าที่ไม่ได้ใช้รุ่นนี้']], where: 'มันต้องคุยกันด้วยอะไรสักอย่าง ลองดูใต้เสาไฟข้างทาง' },
+    { id: 'dress', ask: 'เมื่อกี้คุณบอกว่าเมื่อคืนเห็นผู้หญิงใส่ชุดไทย แน่ใจนะ', then: [[ME, 'แน่ใจครับ ราวชุดที่ศาลก็หายไปหนึ่งชุด'], [HE, 'ชุดนั้นหายไปนานก่อนเพื่อนคุณมาอีก... เรื่องนี้คนละเรื่องกัน']], where: 'ชุดแบบนั้นมีแขวนอยู่ที่ศาลเจ้าพ่อ ลองแวะไปดู' },
+  ],
+  other: { dress: 'ชุดที่ศาลหายไปหนึ่งชุดเหรอ... เรื่องนั้นคนละเรื่องกับเพื่อนคุณ' },
+  no: ['เก็บไว้ก่อน อันนี้ยังไม่ตอบที่ผมถาม', 'ไม่น่าใช่รูปนี้นะ'],
+  short: [[HE, 'เท่านี้ผมยังเรียกกำลังขึ้นไปไม่ได้ ไปหามาให้ครบก่อน']],
+  sum: [[HE, 'หมวกอยู่ กม.8 แต่รถขึ้นไปถึง กม.27 แปลว่ามีคนปั่นมันขึ้นไป'], [ME, 'ก็เธอไงครับ เมื่อคืนผมปั่นตามเธอไปจนเกือบถึงยอดเขา'], [HE, 'แล้วคุณเห็นหน้าเธอไหม'], [ME, '...']],
+  call: [[HE, 'ศูนย์ จากหน้าด่าน มีคนหายหนึ่งราย ขอกำลังขึ้นไปที่ กม.8']],
+  last: [[HE, 'แล้วคนที่ปั่นลงมากับคุณล่ะ ผมขอชื่อเขาไว้ด้วย']],
+  end: ['To be continued...', 'ยังไม่พบตัวเพื่อน'],
+};
+// What lies about in the morning and has nothing to do with it (js/decoys.js): kept like the others when photographed. at: metres ridden on the way UP, metres from the middle of the road; high: where on it one looks, metres up. reply: what the officer says of it at the gate, and until then nobody says that it means nothing.
+// The man who rides along shows some of these too, and is more eager about them than about the real ones.
+export const FAKES = [
+  { id: 'sandal', at: [400, -3.75], size: 0.7, reach: 10, note: 'รองเท้าแตะข้างเดียว', said: ['นักปั่น', 'หรือเธอวิ่งจนรองเท้าหลุด'], reply: 'รองเท้าแตะเหรอ... คนมาปั่นจักรยานเขาไม่ใส่กันนะ' },
+  { id: 'cloth', at: [985, 5.2], high: 0.75, size: 1.6, reach: 14, note: 'ผ้าแดงผูกไว้กับหลักไม้', said: ['นักปั่น', 'เหมือนมีคนทำเครื่องหมายไว้นะ'], reply: 'ผ้าแดงนั่นผมผูกเอง ไหล่ทางตรงนั้นมันทรุด' },
+  { id: 'bag', at: [2140, -5.1], high: 0.22, size: 1.1, reach: 12, note: 'เป้เก่า เปียกทั้งใบ', said: ['นักปั่น', 'ใช่ของเพื่อนคุณหรือเปล่า'], reply: 'เป้ใบนี้มีคนแจ้งหายไว้ตั้งแต่เดือนก่อน เจ้าของเป็นลุงคนหนึ่ง' },
+  { id: 'antler', at: [2600, -4.9], high: 0.08, size: 1.1, reach: 11, note: 'เขากวาง หักตกอยู่ข้างเดียว', said: ['นักปั่น', 'มันสู้กับอะไรมา'], reply: 'กวางมันผลัดเขาทุกปี ไม่มีอะไรหรอก' },
+  { id: 'rope', at: [3080, 4.95], high: 0.06, size: 1.1, reach: 11, note: 'เชือกเส้นใหญ่ ขดทิ้งไว้', said: ['นักปั่น', 'เชือก... ถ่ายไว้เถอะ อาจสำคัญ'], reply: 'เชือกของเราเอง เอาไว้ลากต้นไม้ล้มออกจากถนน' },
+  { id: 'umbrella', at: [3600, -5.2], high: 0.35, size: 1.5, reach: 13, note: 'ร่มหัก ถูกทิ้งไว้ข้างทาง', said: ['นักปั่น', 'เมื่อคืนมีคนอื่นอยู่แถวนี้ด้วยหรือเปล่า'], reply: 'ร่มจากลานชมวิว ลมพัดลงมาอยู่เรื่อย' },
+  { id: 'bottle', at: [4180, 4.2], high: 0.06, size: 0.6, reach: 9, note: 'ขวดน้ำ ยังมีน้ำเหลืออยู่', said: ['นักปั่น', 'ยังมีน้ำเหลือ แสดงว่าเพิ่งทิ้งไม่นาน'], reply: 'ขวดน้ำเหรอ วันหยุดทีไรผมเก็บได้เป็นถุงๆ' },
+];
+export const EVIDENCE_AT = { tracks: 4492 };
+export const CAMERA = { open: 'ถ่ายรูป', shoot: 'กดชัตเตอร์', close: 'ปิด', album: 'อัลบั้มรูป', clues: 'หลักฐาน', most: 8, full: 'เก็บได้ 8 ชิ้น เลือกรูปที่จะทิ้ง', fresh: 'รูปใหม่', drop: 'ทิ้ง', sure: 'ทิ้งเลย', given: 'ให้เจ้าหน้าที่แล้ว', others: 'ภาพอื่น', talk: 3.6 }; // words on the telephone; seconds he can be read
 
 // The sheet of paper to read while the game loads.
 export const PAPER = {
@@ -44,6 +108,7 @@ export const GATE = {
   name: 'อุทยานแห่งชาติเขาใหญ่', english: 'KHAO YAI NATIONAL PARK', hours: 'OPEN 06.00 AM. CLOSE 09.00 PM.',
   notices: [['ประกาศ', 'ด่านปิด 21.00 น.', 'ห้ามเข้าหลังเวลาปิด', 'ห้ามหยุดรถกลางทาง'], ['ระวัง', 'หมอกหนา ถนนลื่น', 'หากพบผู้ใดยืนริมทาง', 'อย่าจอดรับ']],
   flags: [0xb08a1e, 0x8e1712, 0x9a9a92],
+  leaving: ['ขอบคุณที่มาเยือน', 'ขอให้เดินทางโดยสวัสดิภาพ'], badge: 'อุทยานแห่งชาติ', // by day, on the side that is seen from inside the park
 };
 
 // The shrine up the steps on the right, after the first turns.
@@ -68,7 +133,7 @@ export const RADIOS = [[3, 'laugh'], [5, 'music'], [6, 'laugh'], [8, 'bell'], [1
 // one pair is as low as a dog, the next as high as a man, and the last higher than either.
 export const GAZES = [[1860, -1, 0.95], [2290, 1, 1.75], [2930, 1, 0.75], [4030, -1, 1.4], [4300, 1, 2.6]];
 
-// The false scare at km 12 of the real road: red eyes in the dark that float up to the rider and turn out to be a barn owl: metres ridden, and the side (-1 left, 1 right). What happens is in js/owl.js.
+// The false scare at km 12 of the real road: red eyes in the dark that shut, and open again right in front of the rider: a barn owl: metres ridden, and the side (-1 left, 1 right). What happens is in js/owl.js.
 export const OWL = { at: 2000, side: -1 };
 
 // The trick again, but this time hares leap across and the bicycle nearly goes down: metres ridden, metres a second across, seconds after one has leapt until the next does,

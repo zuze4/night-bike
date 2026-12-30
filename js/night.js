@@ -2,34 +2,36 @@
 // shine back at the lamp, drifting leaves, and blur that grows with speed.
 import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MOBILE, MAX_SPEED, ROAD_HALF, START_Z, GOAL_Z, GATE_Z, SEEN, GLSL, rand, hill, smooth, DAY, SLAB_AT, BACK, HAZE } from './config.js';
-import { scene, camera, body, renderer, composer, quality, hemi, sun, U, dummy, strip, showNear } from './core.js';
+import { MORNING, MOBILE, MAX_SPEED, ROAD_HALF, START_Z, GOAL_Z, GATE_Z, SEEN, GLSL, rand, hill, smooth, DAY, SLAB_AT, BACK, HOMING, HAZE, NOISE, LEAFY, FOREST, NIGHT } from './config.js';
+import { scene, camera, body, renderer, composer, soft, shot, bloom, quality, hemi, sun, U, dummy, strip, showNear } from './core.js';
 import { MIST, thin, halo, mood, updateDread, GAZE, gazeTree } from './dread.js';
 import { GAZES, FIGURES } from './story.js';
 import { place } from './sound.js';
 import { BEND, BEND_GLSL, bent, turnAt, mirrored as mirrorRoad } from './route.js';
 import { picture, FONT } from './paint.js';
 import { bike, cockpit } from './bike.js';
+import { streetLamp } from './streetlamp.js';
+import { get } from './sculpted.js';
 import { tex, plants, branchTex, clump, fernCards, bole, fallenLeaves, covered, skeletonGlove, nightGlow } from './assets.js';
 
 // ---------- config ----------
 export const NO_MIRROR = 2;               // layer for things left out of the wet road's reflection
 export const ONLY_MIRROR = 3;             // layer for soft glows that strengthen a small light's streak on the road
 const COCKPIT = 1;                        // layer for the bicycle, drawn after the blur so it stays sharp
-const TAPS = MOBILE ? 6 : 9;             // samples along each streak of light
-const BLUR_TAPS = MOBILE ? 6 : 10;
-const SHADE = DAY ? DAY.shade : [0.5, 0.6];                 // how dark the top and the bottom of the picture get, as on the title screen
+const TAPS = 6;            // samples along each streak of light
+const BLUR_TAPS = MOBILE ? 6 : 8;
+const SHADE = DAY ? DAY.shade : NIGHT.shade;                 // how dark the top and the bottom of the picture get, as on the title screen
 const BLUR = 0.075;                       // how far the edges smear at full speed, as a share of the screen
-const LAMP = { power: 190, angle: 0.62, decay: 1.25, reach: 36, color: 0xfff4e4 }; // reach: metres; past it the night is black
-const SPILL = { power: 3, reach: 15 };     // the faint light to the sides, and how many metres it goes
+const LAMP = { power: DAY ? 190 : NIGHT.lamp, angle: DAY ? 0.62 : 0.72, decay: 1.25, reach: DAY ? 36 : NIGHT.reach, color: 0xfff4e4 }; // reach: metres; past it the night is black
+const SPILL = { power: DAY ? 3 : NIGHT.spill, reach: DAY ? 15 : 22 };     // the faint light to the sides, and how many metres it goes
 const PATCH = 100, AHEAD = 88;             // the forest repeats every PATCH metres; AHEAD of them lie in front of the rider
 const GROW = [0.55, 48];                  // the farthest trees stand at this share of their size, and reach full size after so many metres
 const LEAF_PATCH = 60;
 const NEAR_PATCH = MOBILE ? 30 : 42;     // scanned plants stand only this close
-const N = MOBILE ? { tree: 130, young: 50, fern: 170, bush: 60, wall: 90, over: 30, lying: 160, falling: 40, fernNear: 12, shrubNear: 9, weedNear: 8, sorrelNear: 0 }
-  : { tree: 240, young: 90, fern: 340, bush: 120, wall: 190, over: 60, lying: 320, falling: 64, fernNear: 26, shrubNear: 18, weedNear: 18, sorrelNear: 22 };
+const N = MOBILE ? { tree: 130, young: 50, fern: 170, bush: 60, wall: DAY ? 110 : 90, over: 30, lying: 160, falling: 40, fernNear: 12, shrubNear: 9, weedNear: 8, sorrelNear: 0 }
+  : { tree: 240, young: 90, fern: 340, bush: 120, wall: DAY ? 230 : 190, over: 60, lying: 320, falling: 64, fernNear: 26, shrubNear: 18, weedNear: 18, sorrelNear: 22 };
+const WAYSIDE = await get('wayside'), SIDE_TONE = DAY ? 0.95 : 0.9; // from Blender (design/blender/wayside.py): guide post, sign, and what js/viewpoint.js takes
 const POST_GAP = 22, SHARP = 1 / 120, LAMP_GAP = 420; // SHARP: turns harder than this get arrow boards
 
 // ---------- shared uniforms ----------
@@ -44,7 +46,7 @@ export const R = {
 const LAMP_GLSL = `
   uniform vec3 uLampPos; uniform vec2 uLampDir; uniform float uPow;
   float lamp(vec3 w){ vec2 v = w.xz - uLampPos.xz; float r = length(v) + 0.001, c = dot(v / r, uLampDir);
-    return uPow * (smoothstep(0.80, 0.995, c) * 0.80 + 0.08 * smoothstep(0.5, 0.95, c)) * smoothstep(0.6, 6.0, r) * smoothstep(${LAMP.reach.toFixed(1)}, ${(LAMP.reach * 0.35).toFixed(1)}, r) / (1.0 + pow(r / 13.0, 2.4)) + uPow * 0.035 * smoothstep(${SPILL.reach.toFixed(1)}, 3.0, r); }
+    return uPow * (smoothstep(0.80, 0.995, c) * 0.80 + 0.08 * smoothstep(0.5, 0.95, c)) * smoothstep(0.6, 6.0, r) * smoothstep(${LAMP.reach.toFixed(1)}, ${(LAMP.reach * 0.35).toFixed(1)}, r) / (1.0 + pow(r / 13.0, 2.4)) + uPow * ${DAY ? 0.035 : 0.09} * smoothstep(${SPILL.reach.toFixed(1)}, 3.0, r); }
 `;
 
 // ---------- wet asphalt ----------
@@ -148,40 +150,41 @@ export function drawMirror() { // call after everything has moved, before the ma
 }
 
 // ---------- blur by speed, then the sharp bicycle on top ----------
-export const rich = { value: DAY ? DAY.colour : 0.66 }; // how much of the colour is kept
-const blur = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uRich: rich, uAmount: { value: 0 }, uAspect: { value: 1 }, uFear: { value: 0 }, uTime: U.uTime },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uRich, uAmount, uAspect, uFear, uTime; varying vec2 vUv;
+export const tone = { value: new THREE.Vector3(1, 1, 1) }; // laid over the whole picture (js/home.js)
+export const rich = { value: DAY ? DAY.colour : 0.58 }; // how much of the colour is kept
+const blur = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false,
+  uniforms: { tDiffuse: { value: null }, uRich: rich, uTone: tone, uAmount: { value: 0 }, uAspect: { value: 1 }, uFear: { value: 0 }, uTime: U.uTime },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uRich, uAmount, uAspect, uFear, uTime; uniform vec3 uTone; varying vec2 vUv;
     float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     void main(){
       vec2 v = vUv - vec2(0.5, 0.52); float r = length(v * vec2(min(uAspect, 1.6), 1.0)), j = h2(gl_FragCoord.xy + fract(uTime) * 61.0);
       vec2 s = v * uAmount * smoothstep(0.10, 0.75, r) * 2.0; vec3 c = vec3(0.0);
-      for (int i = 0; i < ${BLUR_TAPS}; i++) c += min(texture2D(tDiffuse, vUv - s * (float(i) + j) / ${BLUR_TAPS.toFixed(1)}).rgb, vec3(12.0));
-      c /= ${BLUR_TAPS.toFixed(1)};
-      c *= 1.0 - ${(DAY ? DAY.edges : 0.74).toFixed(2)} * smoothstep(0.29, 0.93, r);
+      if (dot(s, s) < 1e-6) c = min(texture2D(tDiffuse, vUv).rgb, vec3(12.0)); // nothing to blur here
+      else { for (int i = 0; i < ${BLUR_TAPS}; i++) c += min(texture2D(tDiffuse, vUv - s * (float(i) + j) / ${BLUR_TAPS.toFixed(1)}).rgb, vec3(12.0));
+      c /= ${BLUR_TAPS.toFixed(1)}; }
+      c *= 1.0 - ${(DAY ? DAY.edges : NIGHT.edges).toFixed(2)} * smoothstep(0.29, 0.93, r);
       c *= pow((1.0 - ${SHADE[0].toFixed(2)} * clamp((vUv.y - 0.68) / 0.32, 0.0, 1.0)) * (1.0 - ${SHADE[1].toFixed(2)} * clamp((0.48 - vUv.y) / 0.48, 0.0, 1.0)), 2.2); // night from above and below
       float g = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(vec3(g), c, max(uRich - 0.25 * uFear, smoothstep(0.02, 0.4, c.r - max(c.g, c.b)) )) * mix(vec3(0.88, 1.02, 1.02), vec3(1.02, 1.0, 0.94), smoothstep(0.0, 0.3, g)); // drained of colour, except red
-      gl_FragColor = vec4(c * (1.0 + ${(DAY ? DAY.grain : 0.16).toFixed(2)} * (j - 0.5)) + 0.0006 * (j - 0.5), 1.0); // fine grain hides steps in the dark
+      gl_FragColor = vec4(c * uTone * (1.0 + ${(DAY ? DAY.grain : 0.16).toFixed(2)} * (j - 0.5)) + 0.0006 * (j - 0.5), 1.0); // fine grain hides steps in the dark
     }`,
 });
+// drawn in one go with the bicycle, as its background: each picture with smoothed edges costs a lot to finish
+const behind = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blur); behind.frustumCulled = false; behind.renderOrder = -1e6; behind.layers.set(COCKPIT); behind.userData.rides = true; scene.add(behind);
+const plain = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType }); // without smoothed edges one picture cannot be read and drawn at once
 class CockpitPass extends Pass {
   constructor() { super(); this.needsSwap = false; }
-  render(r, write, read) {
-    const auto = r.autoClear, mask = camera.layers.mask;
-    r.autoClear = false;
-    r.setRenderTarget(read);
-    r.clearDepth();
-    camera.layers.set(COCKPIT);
-    r.render(scene, camera);
-    camera.layers.mask = mask;
-    r.autoClear = auto;
+  setSize(w, h) { plain.setSize(w, h); }
+  render(r) {
+    const auto = r.autoClear, mask = camera.layers.mask, to = soft.samples > 0 ? soft : plain;
+    blur.uniforms.tDiffuse.value = shot.map; r.autoClear = false; r.setRenderTarget(to); r.clearDepth();
+    camera.layers.set(COCKPIT); r.render(scene, camera); camera.layers.mask = mask;
+    r.autoClear = auto; shot.map = to.texture;
   }
 }
-composer.insertPass(blur, 1);
-composer.insertPass(new CockpitPass(), 2);
-Object.assign(composer.passes[3], { strength: 0.34, radius: 0.8 });
+composer.insertPass(new CockpitPass(), 1);
+Object.assign(bloom, { strength: 0.34, radius: 0.8 });
 camera.layers.enable(NO_MIRROR);
 
 // ---------- light ----------
@@ -196,6 +199,7 @@ body.add(spill); if (DAY) spill.intensity = 0;
 export const street = new THREE.PointLight(0xffa850, 90, 34, 1.5), STREET = new THREE.Color(0xffa850);
 export const chaser = { on: 0, x: 0, y: 1.1, z: 0, color: new THREE.Color(0xffa31a) }; // the lamp of what comes from behind (js/behind.js): no road lamp stands near there, so it borrows that light
 scene.add(street); street.userData.rides = true;
+if (MORNING) head.visible = spill.visible = street.visible = false; // the lamps of the night are off, but each would still be worked out for every dot of the picture
 const rim = new THREE.DirectionalLight(0xffecd6, 1.5); // a little lamplight on the hands and bars
 rim.layers.set(COCKPIT);
 rim.position.set(0.15, 0.9, -0.75);
@@ -205,6 +209,7 @@ const glow = nightGlow(), FINISH = { glove: [0.5, 0], sleeve: [0.95, 0], alloy: 
 cockpit.traverse(o => { // the bicycle in real finishes: black alloy, red lacquer, rubber, leather
   if (!o.isLight) o.layers.set(COCKPIT);
   const m = o.material;
+  if (m?.userData.baked && !m.envMap) { m.envMap = glow; m.envMapIntensity = 1; m.defines = { ...m.defines, NO_BEND: '' }; m.needsUpdate = true; } // js/bike.js
   if (!m?.isMeshPhongMaterial) return;
   if (!made.has(m)) {
     const [roughness, metalness] = FINISH[m.name] ?? [0.6, 0], n = new THREE.MeshStandardMaterial({ color: m.color, map: m.map, vertexColors: m.vertexColors, side: m.side, roughness, metalness, envMap: glow, envMapIntensity: 1 });
@@ -228,23 +233,24 @@ export function wrapped(geo, count, patch, ahead, mat, place, tint, body = '', f
   geo.computeBoundingBox(); const low = geo.boundingBox.max.y < 9; // not the tall trees
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uTime: U.uTime, uEyeZ: R.uEyeZ, uBack: BACK });
-    s.vertexShader = 'uniform float uTime, uEyeZ; attribute vec4 aPlace; attribute vec3 aTint; varying vec3 vTint;\n' + GLSL + GAZED + s.vertexShader
+    s.vertexShader = 'uniform float uTime, uEyeZ; attribute vec4 aPlace; attribute vec3 aTint; varying vec3 vTint;' + (DAY && patch === PATCH ? ' varying float vThere; varying vec2 vSpray;' : '') + '\n' + GLSL + GAZED + s.vertexShader
       .replace('#include <beginnormal_vertex>', `float ca = cos(aPlace.z), sa = sin(aPlace.z); mat3 turn = mat3(ca, 0.0, -sa, 0.0, 1.0, 0.0, sa, 0.0, ca); vec3 objectNormal = turn * normal; vTint = aTint;`)
       .replace('#include <begin_vertex>', `
         float z0 = uEyeZ - ${ahead.toFixed(1)}, zz = z0 + mod(aPlace.y * ${patch.toFixed(1)} - z0, ${patch.toFixed(1)});
         vec3 root = vec3(aPlace.x, 0.0, zz); vec2 here = onMap(root.xz); root.y = hill(here);
-        float clear = (1.0 - shrined(here.x, here.y)) * (1.0 - opened(here.x, here.y) * step(5.0, abs(aPlace.x))) * (1.0 - yard(here.x, here.y) * step(5.8, abs(aPlace.x)));
+        float clear = (1.0 - shrined(here.x, here.y)) * (1.0 - hiding(here.x, here.y)) * (1.0 - opened(here.x, here.y) * step(5.0, abs(aPlace.x))) * (1.0 - yard(here.x, here.y) * step(5.8, abs(aPlace.x)));
         clear *= 1.0 - ${low ? '0.7' : '1.0'} * gazed(here.x, here.y);
-        clear *= smoothstep(${SEEN.ahead.toFixed(1)}, ${(SEEN.ahead - 5).toFixed(1)}, uEyeZ - zz); // nor what the dark hides anyway
+        ${DAY && patch === PATCH ? `clear *= step(uEyeZ - zz, ${SEEN.ahead.toFixed(1)}); vThere = smoothstep(${SEEN.ahead.toFixed(1)}, ${(SEEN.ahead - 24).toFixed(1)}, uEyeZ - zz); vSpray = vec2(position.x + position.z, position.y) * aPlace.w + aPlace.z;` : `clear *= smoothstep(${SEEN.ahead.toFixed(1)}, ${(SEEN.ahead - 5).toFixed(1)}, uEyeZ - zz);`} // nor what the dark hides anyway; by day they come out of the painted walls of js/jungle.js without growing
         vec3 transformed = turn * position * aPlace.w * clear * step(zz, uEyeZ + 9.0); // nothing far behind the rider
-        ${fades ? `transformed *= smoothstep(0.0, 7.0, zz - z0);` : patch === PATCH ? `transformed *= mix(${GROW[0].toFixed(2)}, 1.0, smoothstep(0.0, ${GROW[1].toFixed(1)}, zz - z0));` : `transformed *= smoothstep(0.0, 16.0, zz - z0);`}
+        ${fades ? `transformed *= smoothstep(0.0, 7.0, zz - z0);` : patch === PATCH ? DAY ? '' : `transformed *= mix(${GROW[0].toFixed(2)}, 1.0, smoothstep(0.0, ${GROW[1].toFixed(1)}, zz - z0));` : `transformed *= smoothstep(0.0, 16.0, zz - z0);`}
         ${body}
         ${DAY ? '' : 'vTint *= mix(0.3, 1.0, smoothstep(1.0, 13.0, distance(root.z, uEyeZ)));'} // the lamp must not burn out what is right beside it
         transformed += root;`);
-    s.fragmentShader = 'varying vec3 vTint;\n' + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vTint;' + (DAY && patch === PATCH ? ' varying float vThere; varying vec2 vSpray;\n' + NOISE + LEAFY : '') + '\n' + s.fragmentShader
+      .replace('#include <map_fragment>', (DAY && patch === PATCH ? 'if (vThere < 0.98 && vThere <= 0.12 + 0.76 * leafy(vSpray * 0.35)) discard;\n' : '') + '#include <map_fragment>')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal * 0.75 + vec3(0.0, 0.0, ' + facing.toFixed(2) + '));');
-    if (DAY && facing > 0) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.5, 1.65, 0.7) * uDawn.w * (0.45 + 2.4 * pow(max(dot(normalize(vFogV) * mat3(viewMatrix), uDawn.xyz), 0.0), 2.0));'); // on the way back the sun shines through the leaves
+    if (DAY && facing > 0) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.5, 1.65, 0.7) * uDawn.w * ${FOREST ? '0.55 * dapple() * ' : ''}(0.45 + 2.4 * pow(max(dot(normalize(vFogV) * mat3(viewMatrix), uDawn.xyz), 0.0), 2.0));`); // on the way back the sun shines through the leaves
   };
   mat.customProgramCacheKey = () => body + patch + facing + fades + low;
   const m = new THREE.Mesh(g, mat);
@@ -252,22 +258,23 @@ export function wrapped(geo, count, patch, ahead, mat, place, tint, body = '', f
   scene.add(m);
   return m;
 }
+const matt = (name, o) => new THREE.MeshLambertMaterial({ map: tex[name], ...o }); // no shine and no small bumps: leaves lie over each other in many layers, and each layer is worked out in full
 const std = (name, o) => new THREE.MeshStandardMaterial({ map: tex[name], normalMap: tex[name + '_n'], metalness: 0, roughness: 0.62, ...o });
-const cutout = { alphaTest: 0.36, side: THREE.DoubleSide };
+const cutout = { alphaTest: FOREST ? 0.45 : 0.36, side: THREE.DoubleSide };
 {
   const spread = (from, to, pow) => (Math.random() < 0.5 ? -1 : 1) * (from + (to - from) * Math.pow(Math.random(), pow));
   const place = (n, from, to, pow, s0, s1) => i => [spread(from, to, pow), (i + Math.random()) / n, rand(0, 6.28), rand(s0, s1)];
   const pick = list => i => list[i % list.length];
-  const BARKS = [0xc9c6c0, 0xa8a49c, 0x8e8a84, 0xb8b2a8], GREENS = [0x8f9a7c, 0x7a8870, 0xa19c7c, 0x6e7c64, 0x978868];
+  const BARKS = [0xc9c6c0, 0xa8a49c, 0x8e8a84, 0xb8b2a8], GREENS = FOREST ? [0x7d7f70, 0x6c7266, 0x8c846c, 0x61685c, 0x857a62] : [0x8f9a7c, 0x7a8870, 0xa19c7c, 0x6e7c64, 0x978868];
   const sway = 'transformed.xz += position.y * position.y * 0.05 * vec2(sin(uTime * 1.3 + zz), cos(uTime * 1.1 + zz * 0.7));';
   const branches = () => new THREE.MeshLambertMaterial({ map: branchTex, ...cutout });
   const crownOf = (n, y0, step, size, cards) => mergeGeometries(Array.from({ length: n }, (_, k) => { const a = k * 2.4 + 0.6, r = k ? 1.9 : 0.3, s = size * (1 - k * 0.05); return clump(cards, 1.55).scale(s, s * 0.8, s).translate(Math.sin(a) * r, y0 + k * step, Math.cos(a) * r); }));
   // tall trees in two kinds of bark
   const tall = bole(19, 0.3, 0.12, MOBILE ? 9 : 14, 12, 4), high = crownOf(5, 11, 1.9, 2.5, 8);
   for (const name of ['cedar', 'bark']) {
-    const n = Math.round(N.tree / 2), spots = Array.from({ length: n }, (_, i) => place(n, 7.7, 38, 1.25, 0.72, 1.35)(i));
+    const n = Math.round(N.tree / (FOREST ? 6 : DAY ? 2.6 : 2)), spots = Array.from({ length: n }, (_, i) => place(n, 7.7, FOREST ? 11.5 : DAY ? 22 : 38, 1.25, 0.72, 1.35)(i));
     wrapped(tall, n, PATCH, AHEAD, std(name, { roughness: 0.78, normalScale: new THREE.Vector2(1.5, 1.5) }), i => spots[i], pick(BARKS), '', 0);
-    wrapped(high, Math.round(n * (name === 'bark' ? 0.4 : 0.8)), PATCH, AHEAD, branches(), i => spots[(i * 7) % n], pick(GREENS)); // the rest stand bare
+    wrapped(high, Math.round(n * (DAY ? 1 : name === 'bark' ? 0.4 : 0.8)), PATCH, AHEAD, branches(), i => spots[DAY ? i : (i * 7) % n], pick(GREENS)); // the rest stand bare
   }
   // one more trunk in front of each pair of yellow eyes
   const stand = (geo, y = 0) => mergeGeometries(GAZES.map(([at, side], i) => { const [x, ahead] = gazeTree(side); return geo.clone().rotateY(i * 1.9).translate(x, hill(x, ahead - at) + y, ahead - at); }));
@@ -277,16 +284,19 @@ const cutout = { alphaTest: 0.36, side: THREE.DoubleSide };
   wrapped(bole(5.4, 0.06, 0.025, 6, 6), nY, PATCH, AHEAD, std('bark', { roughness: 0.8 }), i => young[i], pick(BARKS), '', 0);
   wrapped(crownOf(4, 2.2, 0.95, 1.05, 7), nY, PATCH, AHEAD, branches(), i => young[i], pick(GREENS));
   // undergrowth: photographed fronds and branches everywhere, scanned plants close to the rider
-  wrapped(fernCards(11), N.fern, PATCH, AHEAD, std('fern', { ...cutout, roughness: 0.5 }), place(N.fern, 6.5, 24, 1.5, 0.75, 1.7), pick(GREENS), sway);
+  wrapped(fernCards(FOREST ? 8 : 11), Math.round(N.fern * (FOREST ? 0.6 : 1)), PATCH, AHEAD, matt('fern', cutout), // by day a plain matt surface: they lie over each other in many layers, and with shine and small bumps they alone took a quarter of the time
+     place(N.fern, 6.5, FOREST ? 15 : 24, 1.5, 0.75, 1.7), pick(GREENS), sway).layers.set(DAY ? NO_MIRROR : 0);
   wrapped(clump(9, 1.25).translate(0, 0.5, 0), N.bush, PATCH, AHEAD, branches(), place(N.bush, 7.2, 32, 1.2, 0.6, 1.5), pick(GREENS), sway);
   // the jungle closes in: a wall of leaves behind the mown verge, and crowns that lean out over the road
-  const LUSH = [0xa3bd74, 0x86a55e, 0xb8c47c, 0x769354, 0xa8a868];
-  wrapped(clump(12, 1.3).translate(0, 0.75, 0), N.wall, PATCH, AHEAD, branches(), place(N.wall, 8.3, 16, 1.3, 1.5, 3.0), pick(LUSH), sway);
-  wrapped(clump(12, 1.45).scale(1.25, 0.7, 1.25), N.over, PATCH, AHEAD, branches(), place(N.over, 6.2, 11.5, 1, 2.0, 3.3), pick(LUSH), 'root.y += 6.6 + 3.2 * fract(aPlace.z * 3.7); transformed.xz += 0.12 * vec2(sin(uTime * 0.7 + zz), cos(uTime * 0.6 + zz));');
+  const LUSH = FOREST ? [0x83866c, 0x70785e, 0x958c6c, 0x646c56, 0x8c805e] : [0xa3bd74, 0x86a55e, 0xb8c47c, 0x769354, 0xa8a868];
+  wrapped(clump(12, 1.3).translate(0, 0.75, 0), N.wall, PATCH, AHEAD, branches(), FOREST ? place(N.wall, 7.9, 12.5, 1.3, 0.7, 1.55) : place(N.wall, 8.3, 16, 1.3, 1.5, 3.0), pick(LUSH), sway).layers.set(FOREST ? NO_MIRROR : 0);
+  if (DAY && !FOREST) wrapped(clump(11, 1.4).scale(1, 1.25, 1), MOBILE ? 60 : 130, PATCH, AHEAD, branches(), place(MOBILE ? 60 : 130, 8.6, 14, 1.2, 1.7, 2.9), pick(LUSH), 'root.y += 2.6 + 6.5 * fract(aPlace.z * 5.3); ' + sway); // by day climbers and lower branches hide most of the trunks
+  wrapped(clump(12, 1.45).scale(1.25, 0.7, 1.25), N.over, PATCH, AHEAD, branches(), place(N.over, FOREST ? 6.8 : 6.2, 11.5, 1, FOREST ? 1.5 : 2.0, FOREST ? 2.4 : 3.3), pick(LUSH), 'root.y += 6.6 + 3.2 * fract(aPlace.z * 3.7); transformed.xz += 0.12 * vec2(sin(uTime * 0.7 + zz), cos(uTime * 0.6 + zz));');
+  const first = m => { m.renderOrder = -0.2; return m; }; // what stands nearest is drawn first, so that what it hides costs nothing
   const CLOSE = { fern: [6.1, 11, 1.4, 2.4], shrub: [6.2, 10, 1.9, 3.4], weed: [5.35, 7.6, 1.8, 3.2], sorrel: [5.1, 6.6, 2.4, 4.4] };
   for (const k in CLOSE) plants[k].forEach((g, j) => {
-    const n = N[k + 'Near'], [a, b, s0, s1] = CLOSE[k];
-    if (n && !(MOBILE && j > 1)) wrapped(g, n, NEAR_PATCH, NEAR_PATCH - 5, std(k, { ...cutout, roughness: 0.42 }), place(n, a, b, 1.2, s0, s1), () => 0xffffff, sway, 0.35, true).layers.set(NO_MIRROR);
+    const n = Math.round(N[k + 'Near'] * (FOREST && !MOBILE ? 0.6 : 1)), [a, b, s0, s1] = CLOSE[k];
+    if (n && !(MOBILE && j > 1)) first(wrapped(g, n, NEAR_PATCH, NEAR_PATCH - 5, DAY ? std(k, { ...cutout, roughness: 0.42 }) : matt(k, cutout), place(n, a, b, 1.2, s0, s1), () => 0xffffff, sway, 0.35, true)).layers.set(NO_MIRROR);
   });
   // fallen leaves on the road and in the air
   const dry = () => new THREE.MeshStandardMaterial({ map: tex.fallen, roughness: 0.38, ...cutout }), WET = [0xffffff, 0xc99a66, 0xe8c48c, 0x9a6a48];
@@ -330,8 +340,10 @@ const addAll = (geo, mat, list, put) => { const m = new THREE.InstancedMesh(geo,
   const white = new THREE.MeshLambertMaterial({ color: 0xb9bcc0 }), black = new THREE.MeshLambertMaterial({ color: 0x15171a }), steel = new THREE.MeshPhongMaterial({ color: 0x7d858e, shininess: 40, specular: 0x99a4b0 });
   const plain = picture(4, 4, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 4, 4); });
   const off = ROAD_HALF + 1.25;
+  const made = WAYSIDE?.material(SIDE_TONE); if (made) addAll(WAYSIDE.parts.guide, made, posts, (m, i, [z, s]) => at(m, i, z, s * off, 0)); else {
   addAll(new THREE.CylinderGeometry(0.055, 0.065, 0.95, 10).translate(0, 0.45, 0), white, posts, (m, i, [z, s]) => at(m, i, z, s * off, 0));
   addAll(new THREE.CylinderGeometry(0.058, 0.06, 0.24, 10).translate(0, 0.78, 0), black, posts, (m, i, [z, s]) => at(m, i, z, s * off, 0));
+  }
   addAll(new THREE.PlaneGeometry(0.1, 0.18).translate(0, 0.78, 0.064), reflective(plain, 0xf4f8ff, 16), posts, (m, i, [z, s]) => at(m, i, z, s * off, 0));
   const out = z => -Math.sign(turnAt(z)) * (ROAD_HALF + 1.2); // the outside of the turn
   // yellow boards with an arrow into the bend
@@ -345,7 +357,7 @@ const addAll = (geo, mat, list, put) => { const m = new THREE.InstancedMesh(geo,
     addAll(new THREE.PlaneGeometry(0.1, 0.18).translate(0, 0.78, 0.064), reflective(plain, 0xf4f8ff, 16), posts, (m, i, [z, s]) => at(m, i, z, s * off, 0, Math.PI));
     const down = (m, i, z) => at(m, i, z, out(z) + Math.sign(out(z)) * 0.75, 0, Math.PI); addAll(mirrored, yellow, signs.filter(z => turnAt(z) > 0), down); addAll(board, yellow, signs.filter(z => turnAt(z) < 0), down);
   }
-  addAll(new THREE.BoxGeometry(0.07, 1.9, 0.05).translate(0, 0.95, 0), steel, signs, place);
+  if (made) addAll(WAYSIDE.parts.sign, made, signs, place); else addAll(new THREE.BoxGeometry(0.07, 1.9, 0.05).translate(0, 0.95, 0), steel, signs, place);
 }
 export const bulbs = thin(new THREE.MeshBasicMaterial()), BULB = new THREE.Color(9, 5.2, 2.1), streetHalo = halo([0.3, 0.18, 0.075], 8);
 scene.add(streetHalo); streetHalo.userData.rides = true;
@@ -358,7 +370,7 @@ for (let z = -95; z > GOAL_Z + 200; z -= LAMP_GAP) lamps.push(new THREE.Vector3(
   const pole = mergeGeometries([strip(new THREE.CylinderGeometry(0.08, 0.12, 6, 8).translate(0, 3, 0)), strip(arm), strip(hood)]);
   wood.side = THREE.DoubleSide;
   const put = (m, i, v) => { dummy.position.set(v.x, 0, v.z); dummy.rotation.set(0, v.x > 0 ? Math.PI : 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); };
-  addAll(pole, wood, lamps, put);
+  if (streetLamp) addAll(streetLamp.geo, streetLamp.material(), lamps, put); else addAll(pole, wood, lamps, put);
   addAll(new THREE.SphereGeometry(0.13, 14, 10).translate(1.7, 5.38, 0), glow, lamps, put);
   for (const v of lamps) v.x += v.x > 0 ? -1.7 : 1.7; // from here on: where the light hangs
 }
@@ -389,6 +401,6 @@ export function update(dt, t, z) {
   street.color.copy(STREET); street.distance = 34; rim.color.set(0xffecd6); rim.intensity = 1.5;
   if (chaser.on > 0) { const k = chaser.on; bent(chaser.x, chaser.y, chaser.z, street.position); street.color.copy(chaser.color); street.distance = 70; street.intensity = 150 * k; BEND.uBulb.value.set(street.position.x, street.position.y, street.position.z, 1.1 * k); rim.color.lerp(chaser.color, Math.min(1, k * 1.4)); rim.intensity = 1.5 + 5 * k; }
   const sp = bike.speed / MAX_SPEED;
-  blur.uniforms.uAmount.value = BLUR * sp * sp * (0.6 + 0.4 * sp) * smooth(GOAL_Z + 45, GOAL_Z + 85, z) * (1 - 0.9 * place.glance) * (BACK.value ? HAZE.blur : 1); // none at the viewpoint: it would draw out the lit poles there into walls; and little while the rider looks at the shrine, so that its name can be read
+  blur.uniforms.uAmount.value = BLUR * sp * sp * (0.6 + 0.4 * sp) * smooth(GOAL_Z + 45, GOAL_Z + 85, z) * (1 - 0.9 * place.glance) * (HOMING.value ? HAZE.blur : 1); // none at the viewpoint: it would draw out the lit poles there into walls; and little while the rider looks at the shrine, so that its name can be read
   blur.uniforms.uAspect.value = camera.aspect;
 }

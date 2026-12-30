@@ -10,12 +10,13 @@ import { cone, dist, melt, trace } from './melt.js';
 import { play } from './sound.js';
 import { mood, thin, MIST } from './dread.js';
 import { GIANTS, NOT_A_TREE } from './story.js';
+import { get, grained } from './sculpted.js';
 
 // ---------- config (metres; x to the right, y up, + z towards the rider who is coming; the arm reaches to +x and is turned to the road) ----------
-const SHOWN = 88;                                              // metres ahead from which they are drawn
+const SHOWN = DAY ? 232 : 88;                                              // metres ahead from which they are drawn
 const NEAR = { wakes: 33, there: 7, turn: 0.55, lean: 0.085, out: 1.35, creak: 27 }; // the one that is no tree: metres before it at which it begins to turn after the rider, and at which it has turned; how far it turns, leans and comes out to the road; where it creaks
 const PALE = { she: 1, mouth: 0.9, hand: 1.15, old: 0.45, away: 3.2, color: [0.05, 0.062, 0.066], from: 62, to: 34 }; // the mist behind them holds a little sky light, so that they stand out black: how much, metres behind the tree, and from how far off it is seen
-const TONE = 0x9a958c, LEAF = 0x6d7a5c;
+const TONE = 0x9a958c, LEAF = DAY ? 0xb4cc7c : 0x6d7a5c;
 
 // a patch of mist that is a little paler than the dark; whatever stands before it becomes a shape
 export function pale(wide, high) {
@@ -25,8 +26,10 @@ export function pale(wide, high) {
   m.renderOrder = 1; m.frustumCulled = false; m.visible = false; return m;
 }
 const wave = (x, y, z) => 0.05 * Math.sin(Math.atan2(z, x) * 7 + y * 0.7) + 0.035 * Math.sin(y * 3.1 + x * 4) * Math.sin(z * 3.3 + y);
+const made = Object.fromEntries(await Promise.all(['she', 'mouth', 'hand', 'old'].map(async k => [k, await get('tree-' + k)]))), WOODEN = DAY ? 1 : 0.8; // from Blender (design/blender/woods.py), in the outlines given below; how bright
+let ready = false;                                                         // so the outlines need not be traced again
 function grown(solid, hollow, low, high, extra = [], soft = 0.28) { // one skin of bark; hollow: where it is eaten away
-  const s = solid.map(c => cone(...c)), h = hollow.map(c => cone(...c)), field = (x, y, z) => { let d = 9; for (const c of s) d = melt(d, dist(c, x, y, z), soft); d += d < 0.3 ? wave(x, y, z) : 0; for (const c of h) d = -melt(-d, dist(c, x, y, z), 0.1); return d; };
+  if (ready) return null; const s = solid.map(c => cone(...c)), h = hollow.map(c => cone(...c)), field = (x, y, z) => { let d = 9; for (const c of s) d = melt(d, dist(c, x, y, z), soft); d += d < 0.3 ? wave(x, y, z) : 0; for (const c of h) d = -melt(-d, dist(c, x, y, z), 0.1); return d; };
   const { pos, index } = trace(field, low, high, MOBILE ? 0.1 : 0.072), uv = new Float32Array(pos.length / 3 * 2);
   for (let i = 0; i < pos.length / 3; i++) { const x = pos[i * 3], z = pos[i * 3 + 2]; uv[i * 2] = Math.atan2(x, z) * 0.6; uv[i * 2 + 1] = pos[i * 3 + 1] / 2.4 + 0.12 * Math.abs(x); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(index); g.computeVertexNormals();
@@ -46,19 +49,19 @@ const SHAPES = {
   // dead, bare, all fingers
   hand: () => { const p = [[[0, -0.3, 0], [0.1, 2.1, 0], 0.5, 0.36], [[0.1, 2.1, 0], [0.15, 2.9, 0.05], 0.36, 0.42], ...roots(0.42, 5, 0.6)]; [[-0.75, 4.2, -1.0, 5.6, -0.7, 6.8], [-0.2, 4.8, -0.25, 6.6, 0.15, 8.1], [0.45, 4.9, 0.75, 6.6, 1.25, 7.9], [0.95, 4.3, 1.6, 5.6, 2.3, 6.4], [1.0, 3.3, 1.9, 3.6, 2.5, 4.5]].forEach(([a, b, c, d, e, f], i) => { const r = i === 4 ? 0.21 : 0.17; p.push([[0.15 + (i - 2) * 0.13, 2.9, 0.04], [a, b, 0.1], r, r * 0.8], [[a, b, 0.1], [c, d, 0.32], r * 0.8, r * 0.55], [[c, d, 0.32], [e, f, 0.75], r * 0.5, 0.03]); }); return { wood: grown(p, [], [-1.35, -0.3, -0.95], [2.8, 8.2, 1.05], [], 0.18), leaf: null }; },
   // only old and huge
-  old: () => ({ wood: mergeGeometries([bole(21, 0.95, 0.5, MOBILE ? 14 : 22, 16, 0)]), leaf: crown([[0, 10, 0, 2.8], [2.6, 9, 0.6, 2.3], [-2.4, 11, 0, 2.6], [0.5, 13, -0.5, 2.8], [2.2, 12, -1, 2.2]]) }),
+  old: () => ({ wood: ready ? null : mergeGeometries([bole(21, 0.95, 0.5, MOBILE ? 14 : 22, 16, 0)]), leaf: crown([[0, 10, 0, 2.8], [2.6, 9, 0.6, 2.3], [-2.4, 11, 0, 2.6], [0.5, 13, -0.5, 2.8], [2.2, 12, -1, 2.2]]) }),
 };
 const trees = {};
 export function buildGiants() {
   const bark = thin(new THREE.MeshStandardMaterial({ map: tex.bark, normalMap: tex.bark_n, normalScale: new THREE.Vector2(1.8, 1.8), roughness: 0.75, color: TONE })), leaf = thin(new THREE.MeshLambertMaterial({ map: branchTex, color: LEAF, alphaTest: 0.36, side: THREE.DoubleSide }));
   for (const name in SHAPES) {
-    const g = new THREE.Group(), { wood, leaf: crownOf } = SHAPES[name](); g.add(new THREE.Mesh(wood, bark)); if (crownOf) g.add(new THREE.Mesh(crownOf, leaf));
+    ready = !!made[name]; const g = new THREE.Group(), { wood, leaf: crownOf } = SHAPES[name](); g.add(ready ? new THREE.Mesh(made[name].geo, grained(made[name].material(WOODEN, thin), tex.bark, tex.bark_n, { per: 1.3, much: 0.55, bumps: 0.9, way: 'y' })) : new THREE.Mesh(wood, bark)); if (crownOf) g.add(new THREE.Mesh(crownOf, leaf));
     g.rotation.order = 'YXZ'; g.traverse(o => { o.frustumCulled = false; }); g.visible = false; scene.add(g); const back = DAY ? null : pale(15, 13); if (back) scene.add(back);
     trees[name] = { group: g, back, next: 0, at: GIANTS.filter(q => q[2] === name).concat(!DAY && name === 'she' ? [[...NOT_A_TREE, 'she', true]] : []).sort((a, b) => a[0] - b[0]), creaked: false };
   }
 }
 let way = 1; // -1 on the way back: they come in the other order
-export function turnGiants() { way = -1; for (const name in trees) { trees[name].at.reverse(); trees[name].next = 0; } }
+export function turnGiants(w) { if (w === way) return; way = w; for (const name in trees) { trees[name].at.reverse(); trees[name].next = 0; } }
 export function updateGiants(dt, t, z) {
   for (const name in trees) {
     const q = trees[name]; while (q.next < q.at.length && (z + q.at[q.next][0]) * way < -8) q.next++;

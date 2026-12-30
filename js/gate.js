@@ -2,14 +2,14 @@
 // name board, a barrier pushed aside, flags and traffic cones. Closed for the night, with one old lamp still on.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GATE_Z, hill } from './config.js';
+import { GATE_Z, hill, DAY, PARAMS } from './config.js';
 import { scene, dummy } from './core.js';
 import { branchTex, clump } from './assets.js';
 import { thin, clearer } from './dread.js';
 import { addLamp, bulbs } from './night.js';
 import { play } from './sound.js';
 import { GATE } from './story.js';
-import { picture, rnd, boards, tiles, mark, words, grime } from './paint.js';
+import { picture, rnd, boards, tiles, mark, emblem, shield, words, grime } from './paint.js';
 
 // ---------- config (metres; x from the road centre, z from the gate, + towards the rider) ----------
 const ROOF = { half: 7.9, eave: 5.4, top: 11.8, deep: 3.7 };
@@ -20,6 +20,8 @@ const NOTICES = [[-6.8, 8.4], [-14.9, 4.8]];           // clear of the booth's l
 const BARRIER = { x: -8, z: 14, w: 4.3, turn: 0.1 };
 const CONES = { left: -4.35, right: 1.3, from: 14, gap: 3.1, rows: 6, fallen: 7, reach: 0.42 };
 const GOLD = '#d9a93c';
+const BAKED = PARAMS.get('gate') !== 'old'; // the gate made in Blender (js/gate-baked.js); ?gate=old: the one before
+const INSIDE = { face: -3.2, flags: [[-6.3, -9], [-6.3, -13.5], [-6.3, -18]], pole: 6.4, cloth: [1.7, 1.13], kerb: [-10, -27], edge: 4.85 }; // by day, on the side towards the park: where the signs hang; the three flags beside the road, as [x, z]; the red and white kerb, from and to and how far from the middle
 
 // ---------- shapes ----------
 const E = new THREE.Euler(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
@@ -46,6 +48,7 @@ const tube = (r, len, x, y, z, rx, ry, rz) => moved(new THREE.CylinderGeometry(r
 const board = (w, h, map, glow = 0.05) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), thin(new THREE.MeshStandardMaterial({ map, roughness: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: glow })));
 
 // ---------- the gate ----------
+const SHOWN = 320;                         // metres; farther off it would only be drawn behind the forest
 const cones = { mesh: null, list: [] }, root = new THREE.Group(), flags = [];
 
 export function buildGate() {
@@ -63,7 +66,7 @@ export function buildGate() {
   const tile = finish(tiles, 512, 512, [0.42, 0.42], 5, { roughness: 0.38 });
   const plain = o => clearer(new THREE.MeshStandardMaterial(o));
   const stone = plain({ color: 0x77736a, roughness: 0.75 }), paint = plain({ color: 0xc2c4bf, roughness: 0.4 }), dark = plain({ color: 0x16181a, roughness: 0.5 });
-  const parts = new Map([planks, timber, tile, stone, paint, dark].map(m => [m, []])), add = (m, ...g) => parts.get(m).push(...g);
+  const parts = new Map([planks, timber, tile, stone, paint, dark].map(m => [m, []])), own = new Map(), add = (m, ...g) => { const to = house ? own : parts; if (!to.has(m)) to.set(m, []); to.get(m).push(...g); }; let house = true; // house: what the gate from Blender takes the place of
   const hang = (mesh, x, y, z, ry = 0, rz = 0) => { mesh.position.set(x, y, z); mesh.rotation.set(0, ry, rz); root.add(mesh); return mesh; };
 
   // roof: tiles above, boards below, with heavy barge boards along the edges
@@ -89,6 +92,7 @@ export function buildGate() {
   }
   add(timber, beam(12.3, 0.3, 0.3, 0, TIE, 0));
 
+  house = false;
   // the mark and the name on the gable
   const seal = new THREE.Mesh(new THREE.CircleGeometry(0.98, 40), thin(new THREE.MeshStandardMaterial({ map: picture(256, 256, g => { g.fillStyle = '#132417'; g.fillRect(0, 0, 256, 256); mark(g, 128, 128, 124, '#cdb26a'); grime(g, 256, 256, 14); }), roughness: 0.45 })));
   seal.material.emissive.set(0xffffff); seal.material.emissiveMap = seal.material.map; seal.material.emissiveIntensity = 0.06;
@@ -98,6 +102,8 @@ export function buildGate() {
     g.textAlign = 'center'; words(g, GATE.name, w / 2, h * 0.53, 92, w * 0.9, '#f0c050'); grime(g, w, h);
   }), 0.1), 0, 7.05, 3.2);
 
+  if (DAY) buildInside(add, hang, ground, plain, paint, stone, R, slope, lean, parts);
+
   // the lamp under the tie beam: night.js makes it light the road, the timbers and the fog, and lets it falter
   const tubeLight = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 1.1, 4, 8).rotateZ(Math.PI / 2), bulbs);
   hang(tubeLight, 0, 5.28, 1.2);
@@ -105,7 +111,7 @@ export function buildGate() {
   addLamp(new THREE.Vector3(0, 5.1, 1.2).applyMatrix4(root.matrixWorld));
 
   // ticket booth: somebody left the light on
-  const B = BOOTH, by = ground(B.x, B.z) + 0.2, bt = by + B.wall, ow = B.w + B.over, od = B.d + B.over, rw = ow - od;
+  const B = BOOTH, by = (house = true, ground(B.x, B.z) + 0.2), bt = by + B.wall, ow = B.w + B.over, od = B.d + B.over, rw = ow - od;
   add(stone, beam(B.w * 2 + 1, 1.2, B.d * 2 + 1, B.x, by - 0.6, B.z));
   for (const [x, z, w, d] of [[0, B.d, B.w * 2, 0.1], [0, -B.d, B.w * 2, 0.1], [B.w, 0, 0.1, B.d * 2], [-B.w, 0, 0.1, B.d * 2]]) {
     const g = new THREE.PlaneGeometry(Math.max(w, d), 1.05).toNonIndexed(), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(w, d), uv.getY(i) * 1.05);
@@ -118,6 +124,7 @@ export function buildGate() {
     add(m, face(c[0], c[1], r[1], r[0]), face(c[2], c[3], r[0], r[1]), face(c[1], c[2], r[1], r[1]), face(c[3], c[0], r[0], r[0]));
   }
   for (const s of [-1, 1]) add(timber, beam(ow * 2, 0.2, 0.08, B.x, bt - 0.2, B.z + s * od), beam(0.08, 0.2, od * 2, B.x + s * ow, bt - 0.2, B.z));
+  house = false;
   const room = side => picture(384, 128, (g, w, h) => {
     const l = g.createRadialGradient(w * 0.62, 6, 4, w * 0.62, 30, 230); l.addColorStop(0, '#fff0c4'); l.addColorStop(0.25, '#b98a48'); l.addColorStop(1, '#1e1208'); g.fillStyle = l; g.fillRect(0, 0, w, h);
     g.fillStyle = '#0d0805';
@@ -178,7 +185,9 @@ export function buildGate() {
     add(paint, tube(0.032, 5.2, x, y + 2.6, z)); add(stone, beam(0.4, 0.3, 0.4, x, y + 0.1, z));
   });
 
-  for (const [m, list] of parts) root.add(new THREE.Mesh(mergeGeometries(list.map(g => { const o = g.index ? g.toNonIndexed() : g; return o; })), m));
+  const old = new THREE.Group(); root.add(old); for (const [m, list] of own) old.add(new THREE.Mesh(mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g)), m));
+  if (BAKED) import('./gate-baked.js').then(b => b.loadBaked(root)).then(() => { old.visible = false; }).catch(e => console.error(e)); // the old one stays until the new one is there
+  for (const [m, list] of parts) if (list.length) root.add(new THREE.Mesh(mergeGeometries(list.map(g => { const o = g.index ? g.toNonIndexed() : g; return o; })), m));
 
   // the forest is taking it back: creepers over the eaves
   const vines = [];
@@ -208,6 +217,32 @@ export function buildGate() {
     setCone(i);
   }
 }
+// what the rider sees coming down from the park in the morning, after the real gate: the two emblems and the farewell on the gable, pale edges, flags, a painted kerb
+function buildInside(add, hang, ground, plain, paint, stone, R, slope, lean, parts) {
+  const I = INSIDE, sign = (g, map, clear) => { const m = new THREE.Mesh(g, thin(new THREE.MeshStandardMaterial({ map, roughness: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1, alphaTest: clear ? 0.5 : 0 }))); return m; };
+  hang(sign(new THREE.PlaneGeometry(1.45, 1.62), picture(448, 512, (g, w, h) => shield(g, w, h, GATE.badge)), true), 0, 10.08, I.face, Math.PI);
+  hang(sign(new THREE.CircleGeometry(0.68, 48), picture(512, 512, (g, w, h) => {
+    g.fillStyle = '#4a3322'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2b1b10'; g.lineWidth = 16; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 8, 0, 7); g.stroke();
+    g.strokeStyle = '#e2bd54'; emblem(g, w / 2, h / 2, w * 0.35); grime(g, w, h, 8);
+  })), 0, 8.52, I.face, Math.PI);
+  hang(sign(new THREE.PlaneGeometry(8.6, 1.6), picture(1536, 286, (g, w, h) => {
+    g.fillStyle = '#3f2116'; g.fillRect(0, 0, w, h); g.textAlign = 'center';
+    words(g, GATE.leaving[0], w / 2, h * 0.27, 100, w * 0.9, '#f3bf3f'); words(g, GATE.leaving[1], w / 2, h * 0.73, 100, w * 0.94, '#f3bf3f'); grime(g, w, h, 10);
+  })), 0, 6.96, I.face - 0.06, Math.PI);
+  if (!BAKED) for (const s of [-1, 1]) add(paint, beam(slope + 0.5, 0.13, 0.05, s * R.half / 2, (R.eave + R.top) / 2 + 0.02, -R.deep - 0.15, 0, 0, -s * lean));
+
+  const red = plain({ color: 0xa81712, roughness: 0.6 }); parts.set(red, []);
+  for (let z = I.kerb[0], i = 0; z > I.kerb[1]; z--, i++) for (const s of [-1, 1]) add(i % 2 ? paint : red, beam(0.2, 0.3, 0.98, s * I.edge, 0.02, z));
+
+  const stripes = picture(16, 192, (g, w, h) => { let y = 0; for (const [c, n] of [['#a4182b', 1], ['#ecebe6', 1], ['#28265a', 2], ['#ecebe6', 1], ['#a4182b', 1]]) { g.fillStyle = c; g.fillRect(0, y, w, n * h / 6 + 1); y += n * h / 6; } });
+  const pole = plain({ color: 0x7d807c, roughness: 0.6 }); parts.set(pole, []);
+  I.flags.forEach(([x, z], i) => {
+    const [w, h] = I.cloth, y = ground(x, z), g = new THREE.PlaneGeometry(w, h, 22, 8), p = g.attributes.position;
+    for (let k = 0; k < p.count; k++) { const u = Math.max(0, p.getX(k) / w + 0.5), v = 0.5 - p.getY(k) / h; p.setXYZ(k, u * w * 0.8, -v * h - 0.42 * u ** 1.4, 0.13 * Math.sin(u * 8 + v * 1.6 + i * 1.7) * Math.min(1, u * 2.5)); } // a light wind from the valley
+    g.computeVertexNormals(); const cloth = new THREE.Mesh(g, clearer(new THREE.MeshStandardMaterial({ ...(i === 1 ? { map: stripes } : { color: 0xe0a50e }), roughness: 0.75, side: THREE.DoubleSide })));
+    hang(cloth, x + 0.04, y + I.pole - 0.08, z); flags.push(cloth); add(pole, tube(0.04, I.pole, x, y + I.pole / 2, z)); add(stone, tube(0.24, 0.3, x, y + 0.12, z));
+  });
+}
 function setCone(i) { // tips over sideways and comes to rest on the edge of its foot
   const c = cones.list[i];
   dummy.position.set(c.x, 0.2 * c.fall, c.z); dummy.scale.setScalar(1);
@@ -217,7 +252,8 @@ function setCone(i) { // tips over sideways and comes to rest on the edge of its
 
 // x and z: where the front wheel is
 export function updateGate(dt, t, x, z, speed) {
-  if (z < GATE_Z - 30) return;
+  root.visible = Math.abs(z - GATE_Z) < SHOWN;
+  if (z < GATE_Z - (DAY ? 110 : 30)) return;
   for (let i = 0; i < flags.length; i++) flags[i].rotation.y = 0.35 + 0.16 * Math.sin(t * 0.7 + i * 1.3) + 0.06 * Math.sin(t * 1.9 + i);
   for (let i = 0; i < cones.list.length; i++) {
     const c = cones.list[i];

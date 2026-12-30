@@ -46,6 +46,14 @@ export function emblem(g, x, y, r) { // a square standing on its corner inside a
   g.save(); g.translate(x, y); g.lineWidth = r * 0.15; g.lineJoin = 'miter'; const R = r * 0.92, gap = 0.13, e = Math.asin(gap);
   g.beginPath(); g.arc(0, 0, R, Math.PI / 2 + e, Math.PI / 2 - e + Math.PI * 2); g.lineTo(R * gap, r * 0.3); g.lineTo(r * 0.55, -r * 0.18); g.lineTo(0, -r * 0.7); g.lineTo(-r * 0.55, -r * 0.18); g.lineTo(-R * gap, r * 0.3); g.closePath(); g.stroke(); g.restore();
 }
+export function shield(g, w, h, name) { // a green badge with a gold tree and a ribbon: our own drawing in the shape of the one on the real gate
+  const path = k => { const X = v => w / 2 + v * w * k, Y = v => h / 2 + v * h * k; g.beginPath(); g.moveTo(X(-0.36), Y(-0.48)); g.quadraticCurveTo(X(0), Y(-0.4), X(0.36), Y(-0.48)); g.quadraticCurveTo(X(0.37), Y(-0.36), X(0.48), Y(-0.33)); g.bezierCurveTo(X(0.38), Y(-0.1), X(0.52), Y(0.1), X(0.46), Y(0.27)); g.quadraticCurveTo(X(0.36), Y(0.4), X(0.14), Y(0.4)); g.quadraticCurveTo(X(0.05), Y(0.41), X(0), Y(0.49)); g.quadraticCurveTo(X(-0.05), Y(0.41), X(-0.14), Y(0.4)); g.quadraticCurveTo(X(-0.36), Y(0.4), X(-0.46), Y(0.27)); g.bezierCurveTo(X(-0.52), Y(0.1), X(-0.38), Y(-0.1), X(-0.48), Y(-0.33)); g.quadraticCurveTo(X(-0.37), Y(-0.36), X(-0.36), Y(-0.48)); g.closePath(); };
+  g.clearRect(0, 0, w, h); path(1); g.fillStyle = '#e9e4c8'; g.fill(); path(0.93); g.fillStyle = '#0d5f3c'; g.fill(); path(0.86); g.lineWidth = w * 0.008; g.strokeStyle = '#d9b650'; g.stroke();
+  g.save(); g.translate(w / 2, h * 0.38); g.fillStyle = '#e6ab35'; g.fillRect(-w * 0.018, 0, w * 0.036, h * 0.2);
+  for (const [a, b, s] of [[0, -0.13, 0.11], [-0.11, -0.03, 0.09], [0.11, -0.03, 0.09], [0, 0.0, 0.1], [-0.06, 0.07, 0.07], [0.06, 0.07, 0.07]]) { g.beginPath(); g.ellipse(a * w, b * h, s * w, s * h * 0.72, 0, 0, 7); g.fill(); }
+  g.restore(); g.fillStyle = '#efe9d2'; g.beginPath(); g.moveTo(w * 0.13, h * 0.6); g.quadraticCurveTo(w / 2, h * 0.68, w * 0.87, h * 0.6); g.lineTo(w * 0.85, h * 0.73); g.quadraticCurveTo(w / 2, h * 0.82, w * 0.15, h * 0.73); g.closePath(); g.fill();
+  g.fillStyle = '#0b4a2f'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${h * 0.085}px ${FONT}`; g.fillText(name, w / 2, h * 0.705, w * 0.62);
+}
 export function onArc(g, text, x, y, r, middle, way, spread = 1) { // letters round a ring; way: 1 runs clockwise with their heads outwards, -1 the other way with their heads inwards
   const list = [...text], w = list.map(t => g.measureText(t).width * spread / r); let a = middle - way * w.reduce((s, v) => s + v, 0) / 2;
   list.forEach((t, i) => { a += way * w[i] / 2; g.save(); g.translate(x + r * Math.cos(a), y + r * Math.sin(a)); g.rotate(a + way * Math.PI / 2); g.fillText(t, 0, 0); g.restore(); a += way * w[i] / 2; });

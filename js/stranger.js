@@ -6,6 +6,7 @@ import { GOAL_Z, hill, smooth } from './config.js';
 import { scene } from './core.js';
 import { BEND, bent } from './route.js';
 import { street, addLamp } from './night.js';
+import { streetLamp } from './streetlamp.js';
 import { clearer, thin } from './dread.js';
 import { place, play, hardStep, besideYou } from './sound.js';
 
@@ -45,7 +46,7 @@ THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replac
 const bulb = thin(new THREE.MeshBasicMaterial({ color: 0x050403 })), DARK = new THREE.Color(0x050403), hung = new THREE.Vector3(LAMP.x + LAMP.arm * Math.cos(LAMP.turn), LAMP.high, LAMP.z - LAMP.arm * Math.sin(LAMP.turn));
 export function buildStranger() {
   const wood = clearer(new THREE.MeshLambertMaterial({ color: 0x5a4636, side: THREE.DoubleSide })), y = hill(LAMP.x, LAMP.z);
-  const pole = new THREE.Mesh(mergeGeometries([new THREE.CylinderGeometry(0.08, 0.13, LAMP.high + 0.62, 8).translate(0, LAMP.high / 2 + 0.31, 0), new THREE.CylinderGeometry(0.035, 0.035, 1.8, 6).rotateZ(Math.PI / 2).translate(0.9, LAMP.high + 0.27, 0), new THREE.ConeGeometry(0.3, 0.2, 16, 1, true).translate(LAMP.arm, LAMP.high + 0.12, 0)]), wood), globe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10).translate(LAMP.arm, LAMP.high, 0), bulb);
+  const pole = streetLamp ? new THREE.Mesh(streetLamp.geo, clearer(streetLamp.material())) : new THREE.Mesh(mergeGeometries([new THREE.CylinderGeometry(0.08, 0.13, LAMP.high + 0.62, 8).translate(0, LAMP.high / 2 + 0.31, 0), new THREE.CylinderGeometry(0.035, 0.035, 1.8, 6).rotateZ(Math.PI / 2).translate(0.9, LAMP.high + 0.27, 0), new THREE.ConeGeometry(0.3, 0.2, 16, 1, true).translate(LAMP.arm, LAMP.high + 0.12, 0)]), wood), globe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10).translate(LAMP.arm, LAMP.high, 0), bulb);
   hung.y += y; addLamp(hung); hung.strength = 0; for (const o of [pole, globe]) { o.position.set(LAMP.x, y, LAMP.z); o.rotation.y = LAMP.turn; o.frustumCulled = false; scene.add(o); }
 }
 

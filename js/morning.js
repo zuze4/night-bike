@@ -2,13 +2,14 @@
 // hornbills that fly across and deer that graze by the road. Where the birds and the deer are: HOME in js/story.js. Everything here stands in the road space of the way back.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MOBILE, SEEN, rand, smooth, hill, onMap } from './config.js';
+import { MOBILE, SEEN, BACK, rand, smooth, hill, onMap } from './config.js';
 import { scene, U } from './core.js';
 import { BEND, BEND_GLSL } from './route.js';
 import { thin } from './dread.js';
 import { NO_MIRROR, wrapped } from './night.js';
 import { paint, rod, ball } from './friend.js';
 import { stagShape } from './shades.js';
+import { wild } from './wild.js';
 import { play, hornbills } from './sound.js';
 import { HOME } from './story.js';
 
@@ -18,7 +19,9 @@ const MOTE = { count: MOBILE ? 50 : 120, patch: 24, size: 0.011, bright: 0.85 };
 const FLOWER = { count: MOBILE ? 60 : 150, from: 5.25, to: 7.9 };
 const FLY = { count: MOBILE ? 16 : 34 };                                                                     // butterflies in 100 metres
 const BIRD = { ahead: [-8, 92], across: [6, -5], high: [5.2, 15], time: 8.5, behind: 0.9, beat: 7.2, size: 1.25 };  // hornbills: they come from behind, low over the rider, and fly on down the road: metres ahead, to the side and up, first and last
-const DEER = { shown: 78, off: 6.7, shy: 15, time: 2.6, away: 15 };
+const DEER = { shown: 170, off: 6.7, shy: 15, time: 2.6, away: 15 };
+
+const TONE = { hornbill: 1.5, butterfly: 1 }; let plumage = null;                                                  // how bright they are
 
 // ---------- light ----------
 const eyeZ = { value: 0 }, gold = { value: 0 }, soft = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
@@ -35,7 +38,7 @@ function shafts() {
         vUv = vec2(position.x, position.y); vId = aPlace.w * 50.0; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform float uGold, uTime; uniform vec3 uCol; varying vec2 vUv; varying float vA, vId;
       void main(){ float x = vUv.x, rays = 0.62 + 0.38 * sin(x * 7.0 + vId) * sin(x * 13.0 - vId * 1.7 + uTime * 0.15), a = exp(-x * x * 3.6) * smoothstep(1.0, 0.8, abs(x)) * rays * smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.45, vUv.y);
-        gl_FragColor = vec4(uCol * vec3(1.0, 0.9, 0.7) * a * vA * uGold * ${SHAFT.strong.toFixed(3)}, 1.0); }` }));
+        gl_FragColor = vec4(uCol * vec3(1.0, 0.96, 0.88) * a * vA * uGold * ${SHAFT.strong.toFixed(3)}, 1.0); }` }));
 }
 function motes() {
   const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2, 2)), a = new Float32Array(MOTE.count * 4);
@@ -74,12 +77,13 @@ function wings() { // both lie flat, along x; the shader folds them
 }
 const FLUTTER = `
   float id = aPlace.z * 9.0, go = uTime * (0.5 + 0.3 * fract(id)) + id * 3.0, open = 0.15 + 1.2 * abs(sin(uTime * (8.0 + 4.0 * fract(id * 1.7)) + id * 5.0));
-  vec3 q = vec3(position.x * cos(open), abs(position.x) * sin(open), position.z); float face = go * 0.9 + 1.5 * sin(go * 0.7), cf = cos(face), sf = sin(face);
+  vec3 q = vec3(position.x * cos(open), abs(position.x) * sin(open) + position.y, position.z); float face = go * 0.9 + 1.5 * sin(go * 0.7), cf = cos(face), sf = sin(face);
   transformed = vec3(cf * q.x + sf * q.z, q.y, cf * q.z - sf * q.x) * aPlace.w * smoothstep(1.2, 3.0, uEyeZ - zz) * smoothstep(60.0, 45.0, uEyeZ - zz);
   root.y += 0.45 + 0.9 * fract(id * 3.3) + 0.35 * sin(go * 2.3) + 0.12 * sin(uTime * 6.0 + id); root.xz += vec2(1.1 * sin(go), 1.1 * cos(go * 0.8));`;
 
 // ---------- hornbills ----------
 function hornbill() {
+  if (wild.hornbill) { const p = wild.hornbill.parts, coat = plumage ??= thin(wild.hornbill.coat(TONE.hornbill, true)), g = new THREE.Group(); g.add(new THREE.Mesh(p.body, coat)); g.wings = [p.wing0, p.wing1].map(q => { const m = new THREE.Mesh(q, coat); g.add(m); return m; }); g.rotation.order = 'YXZ'; g.scale.setScalar(BIRD.size); return g; }
   const BLACK = 0x15161a, WHITE = 0xd8d4c4, GOLD = 0xe0a52c, g = new THREE.Group(), mat = thin(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   const flat = list => mergeGeometries(list.map(q => { const n = q.index ? q.toNonIndexed() : q; if (n.attributes.uv) n.deleteAttribute('uv'); return n; }));
   g.add(new THREE.Mesh(flat([
@@ -110,12 +114,18 @@ export function buildMorning() {
     m.layers.set(NO_MIRROR);
   }
   const TONES = [0xf6e27a, 0xfaf6e4, 0xf2c54a, 0xf6e27a, 0xe58a3a, 0xb9d8e8];
-  only.push(wrapped(wings(), FLY.count, 100, 88, petals(), i => [(i % 3 ? 1 : 0.45) * rand(-6.5, 6.5), (Math.floor(i / 4) * 4 + rand(0, 1.6)) / FLY.count % 1, rand(0, 6.28), rand(0.9, 1.5)], i => TONES[i % TONES.length], FLUTTER, 0.5)); only[only.length - 1].visible = false;
+  only.push(wrapped(wild.butterfly ? wild.butterfly.geo : wings(), FLY.count, 100, 88, wild.butterfly ? Object.assign(wild.butterfly.coat(TONE.butterfly, true), { normalMap: null, side: THREE.DoubleSide }) : petals(), i => [(i % 3 ? 1 : 0.45) * rand(-6.5, 6.5), (Math.floor(i / 4) * 4 + rand(0, 1.6)) / FLY.count % 1, rand(0, 6.28), rand(0.9, 1.5)], i => TONES[i % TONES.length], FLUTTER, 0.5)); only[only.length - 1].visible = false;
   for (let i = 0; i < 2; i++) { const b = hornbill(); own(b); birds.push(b); }
-  const hide = new THREE.MeshLambertMaterial({ color: 0x6e4c30 }), shape = stagShape(false);
+  const hide = wild.stag ? wild.stag.coat(2.2, true) : new THREE.MeshLambertMaterial({ color: 0x6e4c30 }), shape = wild.stag ? wild.stag.geo : stagShape(false);
   for (const [at, s, big, on] of HOME.deer) { const m = own(new THREE.Mesh(shape, hide)); m.scale.setScalar(big); herd.push({ m, at, s, on, t: 0 }); }
 }
+export { birds }; export const flies = () => only.find(o => o.isMesh && wild.butterfly && o.geometry.attributes.aPlace && o.material.map); // for trying things out
 export function showMorning() { for (const o of only) if (!birds.includes(o) && !herd.some(h => h.m === o)) o.visible = true; }
+
+export function turnMorning(z) { // the road is ridden the other way now: birds and deer of that way
+  flight = 0; while (flight < HOME.birds.length && HOME.birds[flight][0] < -z + 20) flight++;
+  for (const h of herd) h.t = z + h.at > DEER.shown ? 0 : DEER.time;
+}
 
 // ---------- each frame ----------
 const mixed = THREE.MathUtils.lerp;
@@ -136,6 +146,6 @@ export function updateMorning(dt, t, z, sunny) { // sunny: 0 to 1, how much of t
     const h = herd[i], gap = z + h.at, m = h.m; m.visible = gap < DEER.shown && gap > -6 && h.t < DEER.time; if (!m.visible) continue;
     if (gap < DEER.shy + h.on * 3) { if (h.t === 0) play('rustle', 0.3, h.s * 0.6, 0.95, 0.15); h.t += dt; }
     const k = h.t / DEER.time, turn = smooth(0, 0.22, k), x = h.s * (DEER.off + h.on + DEER.away * k * k), hop = Math.abs(Math.sin(h.t * 7)) * smooth(0.1, 0.3, k); // looks up, turns and is gone among the trees
-    m.position.set(x, hill(-x, onMap(-h.at)) + 0.28 * hop, -h.at); m.rotation.set(0, (h.s > 0 ? 0 : Math.PI) + h.s * (0.7 + 2.3 * turn) + 0.03 * Math.sin(t * 0.7 + i), 0);
+    m.position.set(x, hill(BACK.value ? -x : x, onMap(-h.at)) + 0.28 * hop, -h.at); m.rotation.set(0, (h.s > 0 ? 0 : Math.PI) + h.s * (0.7 + 2.3 * turn) + 0.03 * Math.sin(t * 0.7 + i), 0);
   }
 }
