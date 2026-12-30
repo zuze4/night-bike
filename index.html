@@ -133,6 +133,9 @@
   #end button{border-color:rgba(200,212,214,.55);background:rgba(28,34,36,.72)}
   @keyframes dark{from{opacity:0}to{opacity:1}}
   @media (min-aspect-ratio:1/1) and (min-height:521px),(min-width:600px) and (min-height:521px){#title{padding-top:14px;gap:10px}#title h1{font-size:88px}#title.reading h1{font-size:66px}#paper{width:min(560px,88vw);padding:22px 40px}#title #paper p{font-size:17px;line-height:1.75}#paper h2{font-size:22px}#title{padding-bottom:38px}}
+  #team{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));right:calc(12px + env(safe-area-inset-right));width:64px;height:auto;pointer-events:none;filter:brightness(.86) drop-shadow(0 3px 8px rgba(0,0,0,.6))} /* the badge of the team: beside its name; above it on a phone held sideways */
+  @media (min-aspect-ratio:1/1) and (max-height:480px){#team{bottom:auto;top:calc(12px + env(safe-area-inset-top));width:84px}}
+  @media (min-aspect-ratio:1/1) and (min-height:481px){#team{right:24px;bottom:20px;width:clamp(96px,20vh,176px)}}
   @media (max-height:520px){#credit{text-align:right;right:calc(16px + env(safe-area-inset-right))}#paper{width:min(680px,88vw);padding:16px 34px}#title #paper p{font-size:15px;line-height:1.7}#paper h2{font-size:19px}#title{padding-top:8px;gap:6px}#title h1{font-size:52px}#act{height:48px;margin:0}#title #start{padding:9px 30px}}
   .round{position:fixed;border:0;border-radius:50%;background:rgba(20,28,36,.62);color:#fff;cursor:pointer;padding:0;touch-action:none}
   #full{top:196px;left:14px;width:44px;height:44px;z-index:3;display:flex;align-items:center;justify-content:center}
@@ -278,6 +281,7 @@
   <div id="quality" role="group" aria-label="คุณภาพของภาพ"><button data-q="low">Low</button><button data-q="standard">Standard</button><button data-q="high">Hi Quality</button></div>
   <div id="act"><div id="load" role="status"><i></i><span></span><b></b><button>ลองใหม่</button></div><button id="fold">พับเก็บ</button><button id="start">เริ่มปั่น</button></div>
   <footer id="credit"></footer>
+  <img id="team" src="assets/team-logo.webp" alt="404 Pixel Hut" width="320" height="323">
 </div>
 <div id="speed" class="hud"><b id="spd">0</b><small>km/h</small></div>
 <div id="goal" class="hud"><span id="to">จุดชมวิว กม.30</span> อีก <span id="rem" style="font-variant-numeric:tabular-nums">30000</span> ม.</div>

@@ -1,6 +1,6 @@
 // What happens on the ride, and where. Change this file (and the numbers in config.js) to make a new night.
-export const TITLE = { name: 'Day Bike', line: 'เช้าวันถัดมา คุณตื่นขึ้นที่จุดชมวิว กม.30', credit: 'day bike (build version 1.0)\nby i - no money studio', stamp: 'Demo' };
-export const NIGHT_TITLE = { name: 'Night Bike', line: 'ป่ามืด หมอกหนา และบางอย่างที่มองคุณอยู่', credit: 'night bike (build version 1.4)\nby i - no money studio', stamp: 'Demo' }; // with ?night: part 1
+export const TITLE = { name: 'Day Bike', line: 'เช้าวันถัดมา คุณตื่นขึ้นที่จุดชมวิว กม.30', credit: 'day bike (build version 1.0)\nby 404 Pixel Hut', stamp: 'Demo' };
+export const NIGHT_TITLE = { name: 'Night Bike', line: 'ป่ามืด หมอกหนา และบางอย่างที่มองคุณอยู่', credit: 'night bike (build version 1.4)\nby 404 Pixel Hut', stamp: 'Demo' }; // with ?night: part 1
 
 // The morning after, at the viewpoint (js/wake.js): [who speaks, the words, what happens meanwhile]. 'away': he looks away; 'bikes': both look to the bicycles.
 // He says "เธอ" though the rider has only said "เพื่อน": the first clue, and nothing points it out.

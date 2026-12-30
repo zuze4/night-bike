@@ -54,6 +54,8 @@ Everything else is CC0 (public domain): free to use, change and sell, no credit 
 
 `menu-wide.webp`, `menu-tall.webp`: original, pictures taken inside this game with the helmet and gloves modelled in `design/menu.js`.
 
+`team-logo.webp`: the badge of the team, 404 Pixel Hut, a picture supplied by the owner of the game; cut out and made smaller.
+
 ## Made in Blender for this game
 `gate.glb`, `gate-wood.webp`, `gate-stone.webp`, `gate-light.webp`, `gate-shade.webp`: our own, written by `design/blender/gate.py`; no pictures or models of others in them.
 `forest-spray.webp`, `forest-trees.webp` and their outlines (`-a`): our own, drawn by `design/blender/forest.py` from `leaves.webp`, `bark.webp` and `cedar.webp` above (CC0).
